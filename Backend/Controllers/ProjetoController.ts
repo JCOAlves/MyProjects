@@ -7,7 +7,6 @@ import Usuario_projeto from "../Models/Usuario_projeto.ts";
 import dadosProjeto from "../Validates/validateProjeto.ts";
 import ResponseHTTP from "../Config/RespostaHTTP.ts";
 
-// Melhorar INNER JOIN
 
 // GET de projetos
 const listaProjetos = async (req: Request, res: Response): Promise<Response | void> => {
@@ -96,7 +95,7 @@ const cadastraProjeto = async (req: Request, res: Response): Promise<Response | 
         };
 
         const { nomeProjeto, descricaoProjeto, dataEntrega, projetoPublico, ID_usuario } = data;
-        const dadosNovos = { 
+        const dadosNovos = {
             nomeProjeto: nomeProjeto,
             descricaoProjeto: descricaoProjeto || "",
             dataEntrega: dataEntrega || "",
@@ -112,10 +111,10 @@ const cadastraProjeto = async (req: Request, res: Response): Promise<Response | 
 
         const novoProjeto: Projeto | null = await Projeto.create(dadosNovos);
         const usuario_projeto: Usuario_projeto | null = await Usuario_projeto.create({ ID_usuario: ID_usuario, ID_projeto: novoProjeto.ID_projeto });
-        if (novoProjeto && usuario_projeto){
-            const RespostaHTTP = new ResponseHTTP(true, 200, "Novo projeto cadastrado no sistema com sucesso", novoProjeto);
+        if (novoProjeto && usuario_projeto) {
+            const RespostaHTTP = new ResponseHTTP(true, 201, "Novo projeto cadastrado no sistema com sucesso", novoProjeto);
             RespostaHTTP.mostrarMensagem();
-            return res.status(200).json(RespostaHTTP.returnJSON());
+            return res.status(201).json(RespostaHTTP.returnJSON());
         };
 
     } catch (error) {
@@ -128,10 +127,57 @@ const cadastraProjeto = async (req: Request, res: Response): Promise<Response | 
 // PUT de projeto
 const editaProjeto = async (req: Request, res: Response): Promise<Response | void> => {
     try {
+        const dadosRequisicao = dadosProjeto.safeParse(req.body);
+        const { success, data, error } = dadosRequisicao;
         const { ID } = req.params;
 
+        if (!success) {
+            const RespostaHTTP = new ResponseHTTP(false, 400, "Erro nos dados enviados na requisição de criação de projeto", null, error);
+            RespostaHTTP.mostrarMensagem();
+            return res.status(400).json(RespostaHTTP.returnJSON());
+        };
+
+        if (Number.isNaN(Number(ID)) || !ID) {
+            const RespostaHTTP = new ResponseHTTP(false, 400, "ID de projeto não foi fornecido ou é inválido");
+            RespostaHTTP.mostrarMensagem();
+            return res.status(400).json(RespostaHTTP.returnJSON());
+        };
+
+        const projetoID: Projeto | null = await Projeto.findByPk(Number(ID));
+
+        if (!projetoID) {
+            const RespostaHTTP = new ResponseHTTP(false, 404, "Projeto relacionado ao ID não foi encontrado ou não existe no sistema");
+            RespostaHTTP.mostrarMensagem();
+            return res.status(404).json(RespostaHTTP.returnJSON());
+        };
+
+        let dadosAlterados: boolean = false;
+        if (data.nomeProjeto !== projetoID.nomeProjeto)
+            projetoID.nomeProjeto = data.nomeProjeto;
+        if (!dadosAlterados) dadosAlterados = true;
+
+        if (data.descricaoProjeto !== projetoID.descricaoProjeto && data.descricaoProjeto)
+            projetoID.descricaoProjeto = data.descricaoProjeto;
+        if (!dadosAlterados) dadosAlterados = true;
+
+        if (data.dataEntrega !== projetoID.dataEntrega && data.dataEntrega)
+            projetoID.dataEntrega = data.dataEntrega;
+        if (!dadosAlterados) dadosAlterados = true;
+
+        if (data.projetoPublico !== projetoID.projetoPublico && typeof data.projetoPublico !== "undefined")
+            projetoID.projetoPublico = data.projetoPublico;
+        if (!dadosAlterados) dadosAlterados = true;
+
+        if (dadosAlterados) {
+            await projetoID.save();
+            const RespostaHTTP = new ResponseHTTP(true, 200, "Dados do projeto atualizados com sucesso");
+            RespostaHTTP.mostrarMensagem();
+            return res.status(200).json(RespostaHTTP.returnJSON());
+        };
+
+
     } catch (error) {
-        const RespostaHTTP = new ResponseHTTP(false, 500, "", null, error);
+        const RespostaHTTP = new ResponseHTTP(false, 500, "Erro na edição de novos dados de projeto do sistema", null, error);
         RespostaHTTP.mostrarMensagem();
         return res.status(500).json(RespostaHTTP.returnJSON());
     };
@@ -142,8 +188,26 @@ const deletaProjeto = async (req: Request, res: Response): Promise<Response | vo
     try {
         const { ID } = req.params;
 
+        if (Number.isNaN(Number(ID)) || !ID) {
+            const RespostaHTTP = new ResponseHTTP(false, 400, "ID de projeto não foi fornecido ou é inválido");
+            RespostaHTTP.mostrarMensagem();
+            return res.status(400).json(RespostaHTTP.returnJSON());
+        };
+
+        const projetoID: Projeto | null = await Projeto.findByPk(Number(ID));
+        if (!projetoID) {
+            const RespostaHTTP = new ResponseHTTP(false, 404, "Projeto relacionado ao ID não foi encontrado ou não existe no sistema");
+            RespostaHTTP.mostrarMensagem();
+            return res.status(404).json(RespostaHTTP.returnJSON());
+        };
+
+        await projetoID.destroy();
+        const RespostaHTTP = new ResponseHTTP(true, 200, "Projeto excluido do sistema com sucesso");
+        RespostaHTTP.mostrarMensagem();
+        return res.status(200).json(RespostaHTTP.returnJSON());
+
     } catch (error) {
-        const RespostaHTTP = new ResponseHTTP(false, 500, "", null, error);
+        const RespostaHTTP = new ResponseHTTP(false, 500, "Erro na exclusão de projeto do sistema", null, error);
         RespostaHTTP.mostrarMensagem();
         return res.status(500).json(RespostaHTTP.returnJSON());
     };

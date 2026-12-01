@@ -6,7 +6,6 @@ import Projeto from "../Models/Projeto.ts";
 import dadosAnotacao from "../Validates/validateAnotacao.ts";
 import ResponseHTTP from "../Config/RespostaHTTP.ts";
 
-// Melhorar INNER JOIN
 
 // GET de anotações
 const listaAnotacoes = async (req: Request, res: Response): Promise<Response | void> => {
@@ -24,13 +23,14 @@ const listaAnotacoes = async (req: Request, res: Response): Promise<Response | v
 
         let anotacoesLista: Anotacao[] = [];
         texto || projeto ?
-            anotacoesLista = await Anotacao.findAll({ 
-                where: parametrosAnotacao, 
-                attributes: ["ID_anotacao", "textoAnotacao", "dataCriacao"], 
-                include: { model: Projeto, attributes: ["ID_projeto", "nomeProjeto"] } }) 
-                : anotacoesLista = await Anotacao.findAll({ 
-                    attributes: ["ID_anotacao", "textoAnotacao", "dataCriacao"], 
-                    include: { model: Projeto, attributes: ["ID_projeto", "nomeProjeto"] } 
+            anotacoesLista = await Anotacao.findAll({
+                where: parametrosAnotacao,
+                attributes: ["ID_anotacao", "textoAnotacao", "dataCriacao"],
+                include: { model: Projeto, attributes: ["ID_projeto", "nomeProjeto"] }
+            })
+            : anotacoesLista = await Anotacao.findAll({
+                attributes: ["ID_anotacao", "textoAnotacao", "dataCriacao"],
+                include: { model: Projeto, attributes: ["ID_projeto", "nomeProjeto"] }
             });
 
         if (anotacoesLista.length === 0) {
@@ -62,8 +62,8 @@ const listaAnotacaoID = async (req: Request, res: Response): Promise<Response | 
         };
 
         const anotacaoID: Anotacao | null = await Anotacao.findByPk(Number(ID), {
-            attributes: ["ID_anotacao", "textoAnotacao", "dataCriacao"], 
-            include: { model: Projeto, attributes: ["ID_projeto", "nomeProjeto"] } 
+            attributes: ["ID_anotacao", "textoAnotacao", "dataCriacao"],
+            include: { model: Projeto, attributes: ["ID_projeto", "nomeProjeto"] }
         });
 
         if (!anotacaoID) {
@@ -96,21 +96,21 @@ const cadastraAnotacao = async (req: Request, res: Response): Promise<Response |
         };
 
         const projetoExistente = await Projeto.findByPk(data.ID_projeto);
-        if (!projetoExistente){
+        if (!projetoExistente) {
             const RespostaHTTP = new ResponseHTTP(false, 404, "Projeto relacionado ao ID não foi encontrado ou não existe no sistema");
             RespostaHTTP.mostrarMensagem();
             return res.status(404).json(RespostaHTTP.returnJSON());
         };
 
         const novaAnotacao = await Anotacao.create(data);
-        if (novaAnotacao){
-            const RespostaHTTP = new ResponseHTTP(true, 200, "Nova anotação de projeto cadastrada no sistema com sucesso", novaAnotacao);
+        if (novaAnotacao) {
+            const RespostaHTTP = new ResponseHTTP(true, 201, "Nova anotação de projeto cadastrada no sistema com sucesso", novaAnotacao);
             RespostaHTTP.mostrarMensagem();
-            return res.status(200).json(RespostaHTTP.returnJSON());
+            return res.status(201).json(RespostaHTTP.returnJSON());
         };
 
     } catch (error) {
-        const RespostaHTTP = new ResponseHTTP(false, 500, "", null, error);
+        const RespostaHTTP = new ResponseHTTP(false, 500, "Erro no cadastro de nova anotação de projeto no sistema", null, error);
         RespostaHTTP.mostrarMensagem();
         return res.status(500).json(RespostaHTTP.returnJSON());
     };
@@ -119,10 +119,50 @@ const cadastraAnotacao = async (req: Request, res: Response): Promise<Response |
 // PUT de anotação
 const editaAnotacao = async (req: Request, res: Response): Promise<Response | void> => {
     try {
+        const dadosRequisicao = dadosAnotacao.safeParse(req.body);
+        const { success, data, error } = dadosRequisicao;
         const { ID } = req.params;
 
+        if (!success) {
+            const RespostaHTTP = new ResponseHTTP(false, 400, "Erro nos dados enviados na requisição de criação de anotação", null, error);
+            RespostaHTTP.mostrarMensagem();
+            return res.status(400).json(RespostaHTTP.returnJSON());
+        };
+
+        const projetoExistente = await Projeto.findByPk(data.ID_projeto);
+        if (!projetoExistente) {
+            const RespostaHTTP = new ResponseHTTP(false, 404, "Projeto relacionado ao ID não foi encontrado ou não existe no sistema");
+            RespostaHTTP.mostrarMensagem();
+            return res.status(404).json(RespostaHTTP.returnJSON());
+        };
+
+        if (Number.isNaN(Number(ID)) || !ID) {
+            const RespostaHTTP = new ResponseHTTP(false, 400, "ID de anotação de projeto não foi fornecido ou é inválido");
+            RespostaHTTP.mostrarMensagem();
+            return res.status(400).json(RespostaHTTP.returnJSON());
+        };
+
+        const anotacaoID: Anotacao | null = await Anotacao.findByPk(Number(ID));
+        if (!anotacaoID) {
+            const RespostaHTTP = new ResponseHTTP(false, 404, "Anotação de projeto relacionado ao ID não foi encontrado ou não existe no sistema");
+            RespostaHTTP.mostrarMensagem();
+            return res.status(404).json(RespostaHTTP.returnJSON());
+        };
+
+        let dadosAlterados: boolean = false;
+        if (data.textoAnotacao !== anotacaoID.textoAnotacao)
+            anotacaoID.textoAnotacao = data.textoAnotacao;
+        if (!dadosAlterados) dadosAlterados = true;
+
+        if (dadosAlterados) {
+            await anotacaoID.save();
+            const RespostaHTTP = new ResponseHTTP(true, 200, "Dados do anotação de projeto atualizados com sucesso");
+            RespostaHTTP.mostrarMensagem();
+            return res.status(200).json(RespostaHTTP.returnJSON());
+        };
+
     } catch (error) {
-        const RespostaHTTP = new ResponseHTTP(false, 500, "", null, error);
+        const RespostaHTTP = new ResponseHTTP(false, 500, "Erro na edição de novos dados de anotação de projeto do sistema", null, error);
         RespostaHTTP.mostrarMensagem();
         return res.status(500).json(RespostaHTTP.returnJSON());
     };
@@ -133,8 +173,27 @@ const deletaAnotacao = async (req: Request, res: Response): Promise<Response | v
     try {
         const { ID } = req.params;
 
+        if (Number.isNaN(Number(ID)) || !ID) {
+            const RespostaHTTP = new ResponseHTTP(false, 400, "ID de anotação de projeto não foi fornecido ou é inválido");
+            RespostaHTTP.mostrarMensagem();
+            return res.status(400).json(RespostaHTTP.returnJSON());
+        };
+
+        const anotacaoID: Anotacao | null = await Anotacao.findByPk(Number(ID));
+        if (!anotacaoID) {
+            const RespostaHTTP = new ResponseHTTP(false, 404, "Anotação de projeto relacionado ao ID não foi encontrado ou não existe no sistema");
+            RespostaHTTP.mostrarMensagem();
+            return res.status(404).json(RespostaHTTP.returnJSON());
+        };
+
+        await anotacaoID.destroy();
+        const RespostaHTTP = new ResponseHTTP(true, 200, "Anotação de projeto excluido do sistema com sucesso");
+        RespostaHTTP.mostrarMensagem();
+        return res.status(200).json(RespostaHTTP.returnJSON());
+
+
     } catch (error) {
-        const RespostaHTTP = new ResponseHTTP(false, 500, "", null, error);
+        const RespostaHTTP = new ResponseHTTP(false, 500, "Erro na exclusão de anotação de projeto do sistema", null, error);
         RespostaHTTP.mostrarMensagem();
         return res.status(500).json(RespostaHTTP.returnJSON());
     };

@@ -6,7 +6,6 @@ import Projeto from "../Models/Projeto.ts";
 import dadosTarefa from "../Validates/validateTarefa.ts";
 import ResponseHTTP from "../Config/RespostaHTTP.ts";
 
-// Melhorar INNER JOIN
 
 // GET de tarefas
 const listaTarefas = async (req: Request, res: Response): Promise<Response | void> => {
@@ -26,14 +25,15 @@ const listaTarefas = async (req: Request, res: Response): Promise<Response | voi
 
         let tarefasLista: Tarefa[] = [];
         nome || texto || projeto ?
-            tarefasLista = await Tarefa.findAll({ 
-                where: parametrosTarefa, 
+            tarefasLista = await Tarefa.findAll({
+                where: parametrosTarefa,
                 attributes: ["ID_tarefa", "nomeTarefa", "descricaoTarefa", "dataInicio", "dataFim", "statusTarefa", "dataCriacao"],
-                include: { model: Projeto, attributes: ["ID_projeto", "nomeProjeto"] } }) 
-                : tarefasLista = await Tarefa.findAll({ 
-                    attributes: ["ID_tarefa", "nomeTarefa", "descricaoTarefa", "dataInicio", "dataFim", "statusTarefa", "dataCriacao"],
-                    include: { model: Projeto, attributes: ["ID_projeto", "nomeProjeto"] } 
-        });
+                include: { model: Projeto, attributes: ["ID_projeto", "nomeProjeto"] }
+            })
+            : tarefasLista = await Tarefa.findAll({
+                attributes: ["ID_tarefa", "nomeTarefa", "descricaoTarefa", "dataInicio", "dataFim", "statusTarefa", "dataCriacao"],
+                include: { model: Projeto, attributes: ["ID_projeto", "nomeProjeto"] }
+            });
 
         if (tarefasLista.length === 0) {
             const RespostaHTTP = new ResponseHTTP(false, 404, "Tarefas de projetos não encontrados ou não existentes no sistema", tarefasLista);
@@ -63,9 +63,9 @@ const listaTarefaID = async (req: Request, res: Response): Promise<Response | vo
             return res.status(400).json(RespostaHTTP.returnJSON());
         };
 
-        const tarefaID: Tarefa | null = await Tarefa.findByPk(Number(ID), { 
+        const tarefaID: Tarefa | null = await Tarefa.findByPk(Number(ID), {
             attributes: ["ID_tarefa", "nomeTarefa", "descricaoTarefa", "dataInicio", "dataFim", "statusTarefa", "dataCriacao"],
-            include: { model: Projeto, attributes: ["ID_projeto", "nomeProjeto"] } 
+            include: { model: Projeto, attributes: ["ID_projeto", "nomeProjeto"] }
         });
 
         if (!tarefaID) {
@@ -98,21 +98,21 @@ const cadastraTarefa = async (req: Request, res: Response): Promise<Response | v
         };
 
         const projetoExistente = await Projeto.findByPk(data.ID_projeto);
-        if (!projetoExistente){
+        if (!projetoExistente) {
             const RespostaHTTP = new ResponseHTTP(false, 404, "Projeto relacionado ao ID não foi encontrado ou não existe no sistema");
             RespostaHTTP.mostrarMensagem();
             return res.status(404).json(RespostaHTTP.returnJSON());
         };
 
         const novaTarefa = await Tarefa.create(data);
-        if (novaTarefa){
-            const RespostaHTTP = new ResponseHTTP(true, 200, "Nova tarefa de projeto cadastrada no sistema com sucesso", novaTarefa);
+        if (novaTarefa) {
+            const RespostaHTTP = new ResponseHTTP(true, 201, "Nova tarefa de projeto cadastrada no sistema com sucesso", novaTarefa);
             RespostaHTTP.mostrarMensagem();
-            return res.status(200).json(RespostaHTTP.returnJSON());
+            return res.status(201).json(RespostaHTTP.returnJSON());
         };
 
     } catch (error) {
-        const RespostaHTTP = new ResponseHTTP(false, 500, "", null, error);
+        const RespostaHTTP = new ResponseHTTP(false, 500, "Erro no cadastro de nova tarefa de projeto no sistema", null, error);
         RespostaHTTP.mostrarMensagem();
         return res.status(500).json(RespostaHTTP.returnJSON());
     };
@@ -121,10 +121,62 @@ const cadastraTarefa = async (req: Request, res: Response): Promise<Response | v
 // PUT de tarefa
 const editaTarefa = async (req: Request, res: Response): Promise<Response | void> => {
     try {
+        const dadosRequisicao = dadosTarefa.safeParse(req.body);
+        const { success, data, error } = dadosRequisicao;
         const { ID } = req.params;
 
+        if (!success) {
+            const RespostaHTTP = new ResponseHTTP(false, 400, "Erro nos dados enviados na requisição de criação de tarefa", null, error);
+            RespostaHTTP.mostrarMensagem();
+            return res.status(400).json(RespostaHTTP.returnJSON());
+        };
+
+        const projetoExistente = await Projeto.findByPk(data.ID_projeto);
+        if (!projetoExistente) {
+            const RespostaHTTP = new ResponseHTTP(false, 404, "Projeto relacionado ao ID não foi encontrado ou não existe no sistema");
+            RespostaHTTP.mostrarMensagem();
+            return res.status(404).json(RespostaHTTP.returnJSON());
+        };
+
+        if (Number.isNaN(ID) || !ID) {
+            const RespostaHTTP = new ResponseHTTP(false, 400, "ID de tarefa do projeto não foi fornecido ou é inválido");
+            RespostaHTTP.mostrarMensagem();
+            return res.status(400).json(RespostaHTTP.returnJSON());
+        };
+
+        const tarefaID: Tarefa | null = await Tarefa.findByPk(Number(ID));
+        if (!tarefaID) {
+            const RespostaHTTP = new ResponseHTTP(false, 404, "Tarefa de projeto relacionado ao ID não foi encontrado ou não existe no sistema");
+            RespostaHTTP.mostrarMensagem();
+            return res.status(404).json(RespostaHTTP.returnJSON());
+        };
+
+        let dadosAlterados: boolean = false;
+        if (data.nomeTarefa !== tarefaID.nomeTarefa)
+            tarefaID.nomeTarefa = data.nomeTarefa;
+        if (!dadosAlterados) dadosAlterados = true;
+
+        if (data.descricaoTarefa !== tarefaID.descricaoTarefa && data.descricaoTarefa)
+            tarefaID.descricaoTarefa = data.descricaoTarefa;
+        if (!dadosAlterados) dadosAlterados = true;
+
+        if (data.dataInicio !== tarefaID.dataInicio && data.dataInicio)
+            tarefaID.dataInicio = data.dataInicio
+        if (!dadosAlterados) dadosAlterados = true;
+
+        if (data.dataFim !== tarefaID.dataFim && data.dataFim)
+            tarefaID.dataFim = data.dataFim
+        if (!dadosAlterados) dadosAlterados = true;
+
+        if (dadosAlterados) {
+            await tarefaID.save();
+            const RespostaHTTP = new ResponseHTTP(true, 200, "Dados de tarefa do projeto atualizados com sucesso");
+            RespostaHTTP.mostrarMensagem();
+            return res.status(200).json(RespostaHTTP.returnJSON());
+        };
+
     } catch (error) {
-        const RespostaHTTP = new ResponseHTTP(false, 500, "", null, error);
+        const RespostaHTTP = new ResponseHTTP(false, 500, "Erro na edição de novos dados de tarefa de projeto do sistema", null, error);
         RespostaHTTP.mostrarMensagem();
         return res.status(500).json(RespostaHTTP.returnJSON());
     };
@@ -135,8 +187,27 @@ const deletaTarefa = async (req: Request, res: Response): Promise<Response | voi
     try {
         const { ID } = req.params;
 
+        if (Number.isNaN(ID) || !ID) {
+            const RespostaHTTP = new ResponseHTTP(false, 400, "ID de tarefa do projeto não foi fornecido ou é inválido");
+            RespostaHTTP.mostrarMensagem();
+            return res.status(400).json(RespostaHTTP.returnJSON());
+        };
+
+        const tarefaID: Tarefa | null = await Tarefa.findByPk(Number(ID));
+        if (!tarefaID) {
+            const RespostaHTTP = new ResponseHTTP(false, 404, "Tarefa de projeto relacionado ao ID não foi encontrado ou não existe no sistema");
+            RespostaHTTP.mostrarMensagem();
+            return res.status(404).json(RespostaHTTP.returnJSON());
+        };
+
+        await tarefaID.destroy();
+        const RespostaHTTP = new ResponseHTTP(true, 200, "Tarefa de projeto excluido do sistema com sucesso");
+        RespostaHTTP.mostrarMensagem();
+        return res.status(200).json(RespostaHTTP.returnJSON());
+
+
     } catch (error) {
-        const RespostaHTTP = new ResponseHTTP(false, 500, "", null, error);
+        const RespostaHTTP = new ResponseHTTP(false, 500, "Erro na exclusão de tarefa de projeto do sistema", null, error);
         RespostaHTTP.mostrarMensagem();
         return res.status(500).json(RespostaHTTP.returnJSON());
     };
