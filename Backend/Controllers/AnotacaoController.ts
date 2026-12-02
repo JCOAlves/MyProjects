@@ -10,14 +10,16 @@ import ResponseHTTP from "../Config/RespostaHTTP.ts";
 // GET de anotações
 const listaAnotacoes = async (req: Request, res: Response): Promise<Response | void> => {
     try {
-        const { texto, projeto } = req.query;
+        const { titulo, texto, projeto } = req.query;
 
         type Filtros = {
+            titulo?: { [Op.like]: string },
             texto?: { [Op.like]: string },
             projeto?: number
         };
 
         const parametrosAnotacao: Filtros = {};
+        if (titulo) parametrosAnotacao.titulo = { [Op.like]: `${texto}%` };
         if (texto) parametrosAnotacao.texto = { [Op.like]: `%${texto}%` };
         if (!Number.isNaN(Number(projeto)) && projeto) parametrosAnotacao.projeto = Number(projeto);
 
@@ -25,11 +27,11 @@ const listaAnotacoes = async (req: Request, res: Response): Promise<Response | v
         texto || projeto ?
             anotacoesLista = await Anotacao.findAll({
                 where: parametrosAnotacao,
-                attributes: ["ID_anotacao", "textoAnotacao", "dataCriacao"],
+                attributes: ["ID_anotacao", "tituloAnotacao", "textoAnotacao", "dataCriacao"],
                 include: { model: Projeto, attributes: ["ID_projeto", "nomeProjeto"] }
             })
             : anotacoesLista = await Anotacao.findAll({
-                attributes: ["ID_anotacao", "textoAnotacao", "dataCriacao"],
+                attributes: ["ID_anotacao", "tituloAnotacao", "textoAnotacao", "dataCriacao"],
                 include: { model: Projeto, attributes: ["ID_projeto", "nomeProjeto"] }
             });
 
@@ -62,7 +64,7 @@ const listaAnotacaoID = async (req: Request, res: Response): Promise<Response | 
         };
 
         const anotacaoID: Anotacao | null = await Anotacao.findByPk(Number(ID), {
-            attributes: ["ID_anotacao", "textoAnotacao", "dataCriacao"],
+            attributes: ["ID_anotacao", "tituloAnotacao", "textoAnotacao", "dataCriacao"],
             include: { model: Projeto, attributes: ["ID_projeto", "nomeProjeto"] }
         });
 
@@ -150,9 +152,15 @@ const editaAnotacao = async (req: Request, res: Response): Promise<Response | vo
         };
 
         let dadosAlterados: boolean = false;
-        if (data.textoAnotacao !== anotacaoID.textoAnotacao)
+        if (data.tituloAnotacao !== anotacaoID.tituloAnotacao && data.tituloAnotacao) {
+            anotacaoID.tituloAnotacao = data.tituloAnotacao;
+            if (!dadosAlterados) dadosAlterados = true;
+        };
+
+        if (data.textoAnotacao !== anotacaoID.textoAnotacao) {
             anotacaoID.textoAnotacao = data.textoAnotacao;
-        if (!dadosAlterados) dadosAlterados = true;
+            if (!dadosAlterados) dadosAlterados = true;
+        };
 
         if (dadosAlterados) {
             await anotacaoID.save();

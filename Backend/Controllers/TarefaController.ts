@@ -122,7 +122,7 @@ const cadastraTarefa = async (req: Request, res: Response): Promise<Response | v
 
 // PUT de tarefa
 const editaTarefa = async (req: Request, res: Response): Promise<Response | void> => {
-    
+
     try {
         const dadosRequisicao = dadosTarefa.safeParse(req.body);
         const { success, data, error } = dadosRequisicao;
@@ -155,21 +155,25 @@ const editaTarefa = async (req: Request, res: Response): Promise<Response | void
         };
 
         let dadosAlterados: boolean = false;
-        if (data.nomeTarefa !== tarefaID.nomeTarefa)
+        if (data.nomeTarefa !== tarefaID.nomeTarefa) {
             tarefaID.nomeTarefa = data.nomeTarefa;
-        if (!dadosAlterados) dadosAlterados = true;
+            if (!dadosAlterados) dadosAlterados = true;
+        };
 
-        if (data.descricaoTarefa !== tarefaID.descricaoTarefa && data.descricaoTarefa)
+        if (data.descricaoTarefa !== tarefaID.descricaoTarefa && data.descricaoTarefa) {
             tarefaID.descricaoTarefa = data.descricaoTarefa;
-        if (!dadosAlterados) dadosAlterados = true;
+            if (!dadosAlterados) dadosAlterados = true;
+        };
 
-        if (data.dataInicio !== tarefaID.dataInicio && data.dataInicio)
+        if (data.dataInicio !== tarefaID.dataInicio && data.dataInicio) {
             tarefaID.dataInicio = data.dataInicio
-        if (!dadosAlterados) dadosAlterados = true;
+            if (!dadosAlterados) dadosAlterados = true;
+        };
 
-        if (data.dataFim !== tarefaID.dataFim && data.dataFim)
+        if (data.dataFim !== tarefaID.dataFim && data.dataFim) {
             tarefaID.dataFim = data.dataFim
-        if (!dadosAlterados) dadosAlterados = true;
+            if (!dadosAlterados) dadosAlterados = true;
+        };
 
         if (dadosAlterados) {
             await tarefaID.save();

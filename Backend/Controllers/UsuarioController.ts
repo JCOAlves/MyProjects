@@ -147,21 +147,25 @@ const editaUsuario = async (req: Request, res: Response): Promise<Response | voi
         };
 
         let dadosAlterados: boolean = false;
-        if (data.nomeUsuario !== usuarioID.nomeUsuario)
+        if (data.nomeUsuario !== usuarioID.nomeUsuario) {
             usuarioID.nomeUsuario = data.nomeUsuario;
-        if (!dadosAlterados) dadosAlterados = true;
+            if (!dadosAlterados) dadosAlterados = true;
+        };
 
-        if (data.nicknameUsuario !== usuarioID.nicknameUsuario)
+        if (data.nicknameUsuario !== usuarioID.nicknameUsuario) {
             usuarioID.nicknameUsuario = data.nicknameUsuario;
-        if (!dadosAlterados) dadosAlterados = true;
+            if (!dadosAlterados) dadosAlterados = true;
+        };
 
-        if (data.emailUsuario !== usuarioID.emailUsuario)
+        if (data.emailUsuario !== usuarioID.emailUsuario) {
             usuarioID.emailUsuario = data.emailUsuario;
-        if (!dadosAlterados) dadosAlterados = true;
-
-        if (!(await comparacaoSenhas(data.senhaUsuario, usuarioID.senhaUsuario)))
+            if (!dadosAlterados) dadosAlterados = true;
+        };
+        
+        if (!(await comparacaoSenhas(data.senhaUsuario, usuarioID.senhaUsuario))) {
             usuarioID.senhaUsuario = await criptografiaSenha(data.senhaUsuario);
-        if (!dadosAlterados) dadosAlterados = true;
+            if (!dadosAlterados) dadosAlterados = true;
+        };
 
         if (dadosAlterados) {
             await usuarioID.save();

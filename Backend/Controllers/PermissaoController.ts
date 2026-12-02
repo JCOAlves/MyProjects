@@ -127,9 +127,10 @@ const atribuiPermissao = async (req: Request, res: Response): Promise<Response |
             return res.status(400).json(RespostaHTTP.returnJSON());
         };
 
-        // ADICIONAR CALCULO DE VALOR DE PERMISSÃO AQUI NO BACKEND 
+        let valorPermissao: string = "";
+        ["C", "R", "U", "D", "P", "T", "A"].forEach(digito => req.body.tipoPermissao.includes(digito) ? valorPermissao += "1" : valorPermissao += "0");
 
-        const novaPermissao = await Permissao.create(data);
+        const novaPermissao = await Permissao.create({ ...data, valorPermissao: Number(valorPermissao) });
         if (novaPermissao) {
             const RespostaHTTP = new ResponseHTTP(true, 201, "Nova permissão de projeto do sistema atribuida com sucesso ao usuário", novaPermissao);
             RespostaHTTP.mostrarMensagem();
@@ -192,13 +193,15 @@ const editaPermissao = async (req: Request, res: Response): Promise<Response | v
         };
 
         let dadosAlterados: boolean = false;
-        if (data.tipoPermissao !== permissaoID.tipoPermissao)
+        if (data.tipoPermissao !== permissaoID.tipoPermissao) {
             permissaoID.tipoPermissao = data.tipoPermissao;
-        if (!dadosAlterados) dadosAlterados = true;
 
-        if (data.valorPermissao !== permissaoID.valorPermissao)
-            permissaoID.valorPermissao = data.valorPermissao;
-        if (!dadosAlterados) dadosAlterados = true;
+            let valorPermissao: string = "";
+            ["C", "R", "U", "D", "P", "T", "A"].forEach(digito => req.body.tipoPermissao.includes(digito) ? valorPermissao += "1" : valorPermissao += "0");
+            permissaoID.valorPermissao = Number(valorPermissao)
+
+            if (!dadosAlterados) dadosAlterados = true;
+        };
 
         if (dadosAlterados) {
             await permissaoID.save();

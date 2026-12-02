@@ -11,6 +11,7 @@ const mensagensErros = {
 const { ID } = mensagensErros;
 
 const parametrosValidade = {
+    tituloAnotacao: z.string().max(100).optional(),
     textoAnotacao: z.string(),
     ID_projeto: z.number(ID[0]).gte(1, ID[1])
 };

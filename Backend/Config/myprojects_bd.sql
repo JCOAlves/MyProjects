@@ -58,6 +58,7 @@ CREATE TABLE IF NOT EXISTS permissao (
 -- Criação da tabela anotações de projetos
 CREATE TABLE IF NOT EXISTS anotacao (
     ID_anotacao INT AUTO_INCREMENT PRIMARY KEY,
+    tituloAnotacao VARCHAR(100) NOT NULL DEFAULT 'Sem Título',
     textoAnotacao TEXT NOT NULL,
     ID_projeto INT NOT NULL,
     FOREIGN KEY (ID_projeto) REFERENCES projeto(ID_projeto) ON DELETE CASCADE,

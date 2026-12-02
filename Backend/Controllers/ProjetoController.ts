@@ -157,21 +157,25 @@ const editaProjeto = async (req: Request, res: Response): Promise<Response | voi
         };
 
         let dadosAlterados: boolean = false;
-        if (data.nomeProjeto !== projetoID.nomeProjeto && data.nomeProjeto)
+        if (data.nomeProjeto !== projetoID.nomeProjeto && data.nomeProjeto) {
             projetoID.nomeProjeto = data.nomeProjeto;
-        if (!dadosAlterados) dadosAlterados = true;
+            if (!dadosAlterados) dadosAlterados = true;
+        };
 
-        if (data.descricaoProjeto !== projetoID.descricaoProjeto && data.descricaoProjeto)
+        if (data.descricaoProjeto !== projetoID.descricaoProjeto && data.descricaoProjeto) {
             projetoID.descricaoProjeto = data.descricaoProjeto;
-        if (!dadosAlterados) dadosAlterados = true;
+            if (!dadosAlterados) dadosAlterados = true;
+        };
 
-        if (data.dataEntrega !== projetoID.dataEntrega && data.dataEntrega)
+        if (data.dataEntrega !== projetoID.dataEntrega && data.dataEntrega) {
             projetoID.dataEntrega = data.dataEntrega;
-        if (!dadosAlterados) dadosAlterados = true;
+            if (!dadosAlterados) dadosAlterados = true;
+        };
 
-        if (data.projetoPublico !== projetoID.projetoPublico && typeof data.projetoPublico !== "undefined")
+        if (data.projetoPublico !== projetoID.projetoPublico && typeof data.projetoPublico !== "undefined") {
             projetoID.projetoPublico = data.projetoPublico;
-        if (!dadosAlterados) dadosAlterados = true;
+            if (!dadosAlterados) dadosAlterados = true;
+        };
 
         if (dadosAlterados) {
             await projetoID.save();
