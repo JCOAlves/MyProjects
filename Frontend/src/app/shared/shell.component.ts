@@ -9,6 +9,10 @@ import { ModalComponent } from './modal.component';
 import { WorkspaceService } from '../core/workspace.service';
 import { ToastService } from '../core/toast.service';
 
+import { LucideSettings } from '@lucide/angular';
+import { LucideFolder } from '@lucide/angular';
+import { LucideHouse } from '@lucide/angular';
+
 @Component({
   selector: 'app-shell',
   standalone: true,
@@ -20,6 +24,9 @@ import { ToastService } from '../core/toast.service';
     IconComponent,
     ThemeToggleComponent,
     ModalComponent,
+    LucideSettings,
+    LucideFolder,
+    LucideHouse
   ],
   templateUrl: './shell.component.html',
   styleUrl: './shell.component.css',

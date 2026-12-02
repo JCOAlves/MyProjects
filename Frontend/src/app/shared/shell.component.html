@@ -14,19 +14,24 @@
       </a>
     </div>
     <nav class="sidebar-nav" aria-label="Navegação principal">
-      <a routerLink="/home" routerLinkActive="active" ariaCurrentWhenActive="page"
-        ><app-icon name="home" /><span>Início</span></a
-      >
+      <a routerLink="/home" routerLinkActive="active" ariaCurrentWhenActive="page">
+        <svg lucideHouse></svg>
+        <span>Início</span>
+      </a>
       <a
         routerLink="/projetos"
         routerLinkActive="active"
         [class.active]="path().startsWith('/projeto/')"
         ariaCurrentWhenActive="page"
-        ><app-icon name="folder" /><span>Meus Projetos</span></a
       >
-      <a routerLink="/perfil" routerLinkActive="active" ariaCurrentWhenActive="page"
-        ><app-icon name="settings" /><span>Configurações</span></a
-      >
+        <svg lucideFolder></svg>
+        <span>Projetos</span>
+      </a>
+
+      <a routerLink="/perfil" routerLinkActive="active" ariaCurrentWhenActive="page">
+        <svg lucideSettings></svg>
+        <span>Configurações</span>
+      </a>
     </nav>
     <div class="sidebar-bottom">
       <a class="account-link" routerLink="/perfil"
