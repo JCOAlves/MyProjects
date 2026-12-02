@@ -104,6 +104,8 @@ const cadastraTarefa = async (req: Request, res: Response): Promise<Response | v
             return res.status(404).json(RespostaHTTP.returnJSON());
         };
 
+        if (!data.descricaoTarefa) data.descricaoTarefa = "";
+
         const novaTarefa = await Tarefa.create(data);
         if (novaTarefa) {
             const RespostaHTTP = new ResponseHTTP(true, 201, "Nova tarefa de projeto cadastrada no sistema com sucesso", novaTarefa);
@@ -120,6 +122,7 @@ const cadastraTarefa = async (req: Request, res: Response): Promise<Response | v
 
 // PUT de tarefa
 const editaTarefa = async (req: Request, res: Response): Promise<Response | void> => {
+    
     try {
         const dadosRequisicao = dadosTarefa.safeParse(req.body);
         const { success, data, error } = dadosRequisicao;

@@ -127,6 +127,8 @@ const atribuiPermissao = async (req: Request, res: Response): Promise<Response |
             return res.status(400).json(RespostaHTTP.returnJSON());
         };
 
+        // ADICIONAR CALCULO DE VALOR DE PERMISSÃO AQUI NO BACKEND 
+
         const novaPermissao = await Permissao.create(data);
         if (novaPermissao) {
             const RespostaHTTP = new ResponseHTTP(true, 201, "Nova permissão de projeto do sistema atribuida com sucesso ao usuário", novaPermissao);

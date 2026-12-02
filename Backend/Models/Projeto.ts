@@ -37,17 +37,12 @@ class Projeto extends Model<InferAttributes<Projeto>, InferCreationAttributes<Pr
 
     @Attribute({
         type: DataTypes.DATE, validate: {
-            validacaoData(dataEntrega: string) {
-                const formatoCorreto = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(dataEntrega);
-                if (!formatoCorreto)
-                    throw new Error("Data e hora de entrega não estão no formato padrão (YYYY-MM-DD HH:mm:ss).");
-
-                else if (!validator.isISO8601(dataEntrega, { strict: true, strictSeparator: false }))
-                    throw new Error("A data de entrega fornecida não corresponde com uma data real no calendario.");
+            validacaoData(dataEntrega: unknown) {
+                if (!(dataEntrega instanceof Date) || Number.isNaN(dataEntrega.getTime())) 
+                    throw new Error("A data de entrega fornecida não corresponde com uma data real no calendário.");
             }
         }
     })
-    @NotNull
     declare dataEntrega: CreationOptional<string>;
 
     @Attribute({ type: DataTypes.BOOLEAN })

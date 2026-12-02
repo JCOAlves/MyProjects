@@ -95,12 +95,17 @@ const cadastraProjeto = async (req: Request, res: Response): Promise<Response | 
         };
 
         const { nomeProjeto, descricaoProjeto, dataEntrega, projetoPublico, ID_usuario } = data;
-        const dadosNovos = {
-            nomeProjeto: nomeProjeto,
-            descricaoProjeto: descricaoProjeto || "",
-            dataEntrega: dataEntrega || "",
-            projetoPublico: projetoPublico ? true : false
+        type dados = {
+            nomeProjeto?: string,
+            descricaoProjeto?: string,
+            dataEntrega?: string,
+            projetoPublico?: boolean
         };
+        const dadosNovos: dados = {};
+        if (typeof nomeProjeto != "undefined" && nomeProjeto) dadosNovos.nomeProjeto = nomeProjeto;
+        dadosNovos.descricaoProjeto = descricaoProjeto || "";
+        if (typeof dataEntrega != "undefined" && dataEntrega) dadosNovos.dataEntrega = dataEntrega;
+        if (typeof projetoPublico != "undefined") dadosNovos.projetoPublico = projetoPublico;
 
         const usuarioExistente: Usuario | null = await Usuario.findByPk(ID_usuario);
         if (!usuarioExistente) {
@@ -152,7 +157,7 @@ const editaProjeto = async (req: Request, res: Response): Promise<Response | voi
         };
 
         let dadosAlterados: boolean = false;
-        if (data.nomeProjeto !== projetoID.nomeProjeto)
+        if (data.nomeProjeto !== projetoID.nomeProjeto && data.nomeProjeto)
             projetoID.nomeProjeto = data.nomeProjeto;
         if (!dadosAlterados) dadosAlterados = true;
 

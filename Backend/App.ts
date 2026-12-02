@@ -18,6 +18,7 @@ const PORT: number = Number(process.env.PORT) || 3000;
 
 verificacaoBD(); // Verificar erro em modelo Usuario_projeto
 app.use(CORS);
+app.use(express.json())
 
 app.get('/', (req: Request, res: Response) => {
   res.send(`<h1 style="text-align: center; margin-top: 40px;">Servidor rodando em http://${HOST}:${PORT}</h1>`);

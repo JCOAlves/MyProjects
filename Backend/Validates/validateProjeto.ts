@@ -19,7 +19,7 @@ const { nome, dataEntrega, usuario } = mensagensErros;
 const dataSemTRegex = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/;
 
 const parametrosValidade = {
-    nomeProjeto: z.string().max(120, nome[0]),
+    nomeProjeto: z.string().max(120, nome[0]).optional(),
     descricaoProjeto: z.string().optional(),
     dataEntrega: z
         .string()
