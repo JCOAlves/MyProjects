@@ -12,7 +12,7 @@ const mensagensErros = {
         "Nickname de usuário tem mais do que 12 caracteres de limite."
     ],
     email: [
-        "Endereço de email de usuário nã foi fornecida ou email inválido.",
+        "Endereço de email de usuário não foi fornecida ou email inválido.",
         "Endereço de email de usuário ultrapassou o limite de 100 caracteres do banco de dado."
     ],
     senha: [

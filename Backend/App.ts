@@ -1,6 +1,7 @@
 import express, { type Express, type Request, type Response } from "express";
 import verificacaoBD from "./Config/verificacaoBD.ts";
 import CORS from "./Config/CORS.ts";
+import Session from "./Config/Session.ts";
 import dotenv from "dotenv";
 
 // Subrotas
@@ -16,9 +17,10 @@ const app: Express = express();
 const HOST: string = process.env.HOST || "localhost";
 const PORT: number = Number(process.env.PORT) || 3000;
 
-verificacaoBD(); // Verificar erro em modelo Usuario_projeto
-app.use(CORS);
+verificacaoBD(); 
 app.use(express.json())
+app.use(CORS);
+app.use(Session);
 
 app.get('/', (req: Request, res: Response) => {
   res.send(`<h1 style="text-align: center; margin-top: 40px;">Servidor rodando em http://${HOST}:${PORT}</h1>`);
