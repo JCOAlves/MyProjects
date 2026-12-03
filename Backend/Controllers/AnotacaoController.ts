@@ -154,20 +154,24 @@ const editaAnotacao = async (req: Request, res: Response): Promise<Response | vo
         let dadosAlterados: boolean = false;
         if (data.tituloAnotacao !== anotacaoID.tituloAnotacao && data.tituloAnotacao) {
             anotacaoID.tituloAnotacao = data.tituloAnotacao;
-            if (!dadosAlterados) dadosAlterados = true;
+            if (dadosAlterados === false) dadosAlterados = true;
         };
 
         if (data.textoAnotacao !== anotacaoID.textoAnotacao) {
             anotacaoID.textoAnotacao = data.textoAnotacao;
-            if (!dadosAlterados) dadosAlterados = true;
+            if (dadosAlterados === false) dadosAlterados = true;
         };
 
-        if (dadosAlterados) {
-            await anotacaoID.save();
-            const RespostaHTTP = new ResponseHTTP(true, 200, "Dados do anotação de projeto atualizados com sucesso");
+        if (!dadosAlterados) {
+            const RespostaHTTP = new ResponseHTTP(false, 400, "Os novos dados de anotação enviados são identicos aos já existentes ou são inválidos");
             RespostaHTTP.mostrarMensagem();
-            return res.status(200).json(RespostaHTTP.returnJSON());
+            return res.status(400).json(RespostaHTTP.returnJSON());
         };
+
+        await anotacaoID.save();
+        const RespostaHTTP = new ResponseHTTP(true, 200, "Dados do anotação de projeto atualizados com sucesso");
+        RespostaHTTP.mostrarMensagem();
+        return res.status(200).json(RespostaHTTP.returnJSON());
 
     } catch (error) {
         const RespostaHTTP = new ResponseHTTP(false, 500, "Erro na edição de novos dados de anotação de projeto do sistema", null, error);

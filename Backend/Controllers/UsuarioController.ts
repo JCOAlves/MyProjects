@@ -149,30 +149,34 @@ const editaUsuario = async (req: Request, res: Response): Promise<Response | voi
         let dadosAlterados: boolean = false;
         if (data.nomeUsuario !== usuarioID.nomeUsuario) {
             usuarioID.nomeUsuario = data.nomeUsuario;
-            if (!dadosAlterados) dadosAlterados = true;
+            if (dadosAlterados === false) dadosAlterados = true;
         };
 
         if (data.nicknameUsuario !== usuarioID.nicknameUsuario) {
             usuarioID.nicknameUsuario = data.nicknameUsuario;
-            if (!dadosAlterados) dadosAlterados = true;
+            if (dadosAlterados === false) dadosAlterados = true;
         };
 
         if (data.emailUsuario !== usuarioID.emailUsuario) {
             usuarioID.emailUsuario = data.emailUsuario;
-            if (!dadosAlterados) dadosAlterados = true;
+            if (dadosAlterados === false) dadosAlterados = true;
         };
         
         if (!(await comparacaoSenhas(data.senhaUsuario, usuarioID.senhaUsuario))) {
             usuarioID.senhaUsuario = await criptografiaSenha(data.senhaUsuario);
-            if (!dadosAlterados) dadosAlterados = true;
+            if (dadosAlterados === false) dadosAlterados = true;
         };
 
-        if (dadosAlterados) {
-            await usuarioID.save();
-            const RespostaHTTP = new ResponseHTTP(true, 200, "Dados de usuário atualizados com sucesso");
+        if (!dadosAlterados) {
+            const RespostaHTTP = new ResponseHTTP(false, 400, "Os novos dados de usuário enviados são identicos aos já existentes ou são inválidos");
             RespostaHTTP.mostrarMensagem();
-            return res.status(200).json(RespostaHTTP.returnJSON());
+            return res.status(400).json(RespostaHTTP.returnJSON());
         };
+        
+        await usuarioID.save();
+        const RespostaHTTP = new ResponseHTTP(true, 200, "Dados de usuário atualizados com sucesso");
+        RespostaHTTP.mostrarMensagem();
+        return res.status(200).json(RespostaHTTP.returnJSON());
 
     } catch (error) {
         const RespostaHTTP = new ResponseHTTP(false, 500, "Erro na edição de novos dados de usuário do sistema", null, error);

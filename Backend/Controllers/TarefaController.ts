@@ -157,30 +157,49 @@ const editaTarefa = async (req: Request, res: Response): Promise<Response | void
         let dadosAlterados: boolean = false;
         if (data.nomeTarefa !== tarefaID.nomeTarefa) {
             tarefaID.nomeTarefa = data.nomeTarefa;
-            if (!dadosAlterados) dadosAlterados = true;
+            if (dadosAlterados === false) dadosAlterados = true;
         };
 
         if (data.descricaoTarefa !== tarefaID.descricaoTarefa && data.descricaoTarefa) {
             tarefaID.descricaoTarefa = data.descricaoTarefa;
-            if (!dadosAlterados) dadosAlterados = true;
+            if (dadosAlterados === false) dadosAlterados = true;
         };
 
-        if (data.dataInicio !== tarefaID.dataInicio && data.dataInicio) {
-            tarefaID.dataInicio = data.dataInicio
-            if (!dadosAlterados) dadosAlterados = true;
+        if (typeof data.dataInicio !== "undefined") {
+            const novaDataMs = new Date(data.dataInicio).getTime();
+            const dataAtualMs = new Date(tarefaID.dataInicio).getTime();
+
+            if (novaDataMs !== dataAtualMs) {
+                tarefaID.dataInicio = data.dataInicio;
+                if (dadosAlterados === false) dadosAlterados = true;
+            };
         };
 
-        if (data.dataFim !== tarefaID.dataFim && data.dataFim) {
-            tarefaID.dataFim = data.dataFim
-            if (!dadosAlterados) dadosAlterados = true;
+        if (typeof data.dataFim !== "undefined") {
+            const novaDataMs = new Date(data.dataFim).getTime();
+            const dataAtualMs = new Date(tarefaID.dataFim).getTime();
+
+            if (novaDataMs !== dataAtualMs) {
+                tarefaID.dataFim = data.dataFim;
+                if (dadosAlterados === false) dadosAlterados = true;
+            };
         };
 
-        if (dadosAlterados) {
-            await tarefaID.save();
-            const RespostaHTTP = new ResponseHTTP(true, 200, "Dados de tarefa do projeto atualizados com sucesso");
+        if (data.statusTarefa !== tarefaID.statusTarefa && data.statusTarefa) {
+            tarefaID.statusTarefa = data.statusTarefa;
+            if (dadosAlterados === false) dadosAlterados = true;
+        };
+
+        if (!dadosAlterados) {
+            const RespostaHTTP = new ResponseHTTP(false, 400, "Os novos dados de tarefa enviados são identicos aos já existentes ou são inválidos");
             RespostaHTTP.mostrarMensagem();
-            return res.status(200).json(RespostaHTTP.returnJSON());
+            return res.status(400).json(RespostaHTTP.returnJSON());
         };
+        
+        await tarefaID.save();
+        const RespostaHTTP = new ResponseHTTP(true, 200, "Dados de tarefa do projeto atualizados com sucesso");
+        RespostaHTTP.mostrarMensagem();
+        return res.status(200).json(RespostaHTTP.returnJSON());
 
     } catch (error) {
         const RespostaHTTP = new ResponseHTTP(false, 500, "Erro na edição de novos dados de tarefa de projeto do sistema", null, error);

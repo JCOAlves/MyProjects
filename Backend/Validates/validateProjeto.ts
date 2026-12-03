@@ -12,10 +12,13 @@ const mensagensErros = {
     usuario: [
         "ID de usuario não fornecido ou ID inválido.",
         "ID de usuario é menor que 1."
+    ],
+    status: [
+        "Tipo de status de projeto fornecido não existe ou é inválida"
     ]
 };
 
-const { nome, dataEntrega, usuario } = mensagensErros;
+const { nome, dataEntrega, usuario, status } = mensagensErros;
 const dataSemTRegex = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/;
 
 const parametrosValidade = {
@@ -33,6 +36,7 @@ const parametrosValidade = {
             { message: dataEntrega[1] }
         ).optional(),
     projetoPublico: z.boolean().optional(),
+    statusProjeto: z.literal(["Não Iniciado", "Em Desenvolvimento", "Concluído"], status[0]).optional(),
     ID_usuario: z.number(usuario[0]).gte(1, usuario[1]),
 };
 

@@ -157,33 +157,46 @@ const editaProjeto = async (req: Request, res: Response): Promise<Response | voi
         };
 
         let dadosAlterados: boolean = false;
-        if (data.nomeProjeto !== projetoID.nomeProjeto && data.nomeProjeto) {
+        if (data.nomeProjeto !== projetoID.nomeProjeto && typeof data.nomeProjeto != "undefined") {
             projetoID.nomeProjeto = data.nomeProjeto;
-            if (!dadosAlterados) dadosAlterados = true;
+            if (dadosAlterados === false) dadosAlterados = true;
         };
 
-        if (data.descricaoProjeto !== projetoID.descricaoProjeto && data.descricaoProjeto) {
+        if (data.descricaoProjeto !== projetoID.descricaoProjeto && typeof data.descricaoProjeto != "undefined") {
             projetoID.descricaoProjeto = data.descricaoProjeto;
-            if (!dadosAlterados) dadosAlterados = true;
+            if (dadosAlterados === false) dadosAlterados = true;
         };
 
-        if (data.dataEntrega !== projetoID.dataEntrega && data.dataEntrega) {
-            projetoID.dataEntrega = data.dataEntrega;
-            if (!dadosAlterados) dadosAlterados = true;
+        if (typeof data.dataEntrega !== "undefined") {
+            const novaDataMs = new Date(data.dataEntrega).getTime();
+            const dataAtualMs = new Date(projetoID.dataEntrega).getTime();
+
+            if (novaDataMs !== dataAtualMs) {
+                projetoID.dataEntrega = data.dataEntrega;
+                if (dadosAlterados === false) dadosAlterados = true;
+            };
         };
 
         if (data.projetoPublico !== projetoID.projetoPublico && typeof data.projetoPublico !== "undefined") {
             projetoID.projetoPublico = data.projetoPublico;
-            if (!dadosAlterados) dadosAlterados = true;
+            if (dadosAlterados === false) dadosAlterados = true;
         };
 
-        if (dadosAlterados) {
-            await projetoID.save();
-            const RespostaHTTP = new ResponseHTTP(true, 200, "Dados do projeto atualizados com sucesso");
+        if (data.statusProjeto !== projetoID.statusProjeto && typeof data.statusProjeto != "undefined") {
+            projetoID.statusProjeto = data.statusProjeto;
+            if (dadosAlterados === false) dadosAlterados = true;
+        };
+
+        if (!dadosAlterados) {
+            const RespostaHTTP = new ResponseHTTP(false, 400, "Os novos dados de projeto enviados são identicos aos já existentes ou são inválidos");
             RespostaHTTP.mostrarMensagem();
-            return res.status(200).json(RespostaHTTP.returnJSON());
+            return res.status(400).json(RespostaHTTP.returnJSON());
         };
-
+        
+        await projetoID.save();
+        const RespostaHTTP = new ResponseHTTP(true, 200, "Dados do projeto atualizados com sucesso");
+        RespostaHTTP.mostrarMensagem();
+        return res.status(200).json(RespostaHTTP.returnJSON());
 
     } catch (error) {
         const RespostaHTTP = new ResponseHTTP(false, 500, "Erro na edição de novos dados de projeto do sistema", null, error);

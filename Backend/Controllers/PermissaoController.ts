@@ -1,6 +1,5 @@
 // Funções CRUD das rotas de Permissão
 import { type Request, type Response } from "express";
-import { Op } from '@sequelize/core';
 import Permissao from "../Models/Permissao.ts";
 import Usuario from "../Models/Usuario.ts";
 import Projeto from "../Models/Projeto.ts";
@@ -120,7 +119,7 @@ const atribuiPermissao = async (req: Request, res: Response): Promise<Response |
         };
 
         const { ID_projeto, ID_usuario } = data;
-        const permissaoExistente: Permissao | null = await Permissao.findOne({ where: { [Op.or]: { ID_projeto: ID_projeto, ID_usuario: ID_usuario } } });
+        const permissaoExistente: Permissao | null = await Permissao.findOne({ where: { ID_projeto: ID_projeto, ID_usuario: ID_usuario } });
         if (permissaoExistente) {
             const RespostaHTTP = new ResponseHTTP(false, 400, "Usuário já possui uma permissão relacionada ao projeto");
             RespostaHTTP.mostrarMensagem();
@@ -171,14 +170,6 @@ const editaPermissao = async (req: Request, res: Response): Promise<Response | v
             return res.status(404).json(RespostaHTTP.returnJSON());
         };
 
-        const { ID_projeto, ID_usuario } = data;
-        const permissaoExistente: Permissao | null = await Permissao.findOne({ where: { [Op.or]: { ID_projeto: ID_projeto, ID_usuario: ID_usuario } } });
-        if (permissaoExistente) {
-            const RespostaHTTP = new ResponseHTTP(false, 400, "Usuário já possui uma permissão relacionada ao projeto");
-            RespostaHTTP.mostrarMensagem();
-            return res.status(400).json(RespostaHTTP.returnJSON());
-        };
-
         if (Number.isNaN(ID) || !ID) {
             const RespostaHTTP = new ResponseHTTP(false, 400, "ID de Permissão não foi fornecido ou é inválido");
             RespostaHTTP.mostrarMensagem();
@@ -200,15 +191,19 @@ const editaPermissao = async (req: Request, res: Response): Promise<Response | v
             ["C", "R", "U", "D", "P", "T", "A"].forEach(digito => req.body.tipoPermissao.includes(digito) ? valorPermissao += "1" : valorPermissao += "0");
             permissaoID.valorPermissao = Number(valorPermissao)
 
-            if (!dadosAlterados) dadosAlterados = true;
+            if (dadosAlterados === false) dadosAlterados = true;
         };
 
-        if (dadosAlterados) {
-            await permissaoID.save();
-            const RespostaHTTP = new ResponseHTTP(true, 200, "Dados do permissão de usuário atualizados com sucesso");
+        if (!dadosAlterados) {
+            const RespostaHTTP = new ResponseHTTP(false, 400, "Os novos dados de permissão enviados são identicos aos já existentes ou são inválidos");
             RespostaHTTP.mostrarMensagem();
-            return res.status(200).json(RespostaHTTP.returnJSON());
+            return res.status(400).json(RespostaHTTP.returnJSON());
         };
+        
+        await permissaoID.save();
+        const RespostaHTTP = new ResponseHTTP(true, 200, "Dados do permissão de usuário atualizados com sucesso");
+        RespostaHTTP.mostrarMensagem();
+        return res.status(200).json(RespostaHTTP.returnJSON());
 
     } catch (error) {
         const RespostaHTTP = new ResponseHTTP(false, 500, "Erro na edição de novos dados de permissão de usuário sob projeto do sistema", null, error);
