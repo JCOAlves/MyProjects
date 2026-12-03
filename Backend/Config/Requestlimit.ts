@@ -4,7 +4,7 @@ import { rateLimit } from 'express-rate-limit';
 dotenv.config();
 
 const intervaloTempo: number = Number(process.env.RATE_LIMIT_WINDOW_MS) || 10 * 60 * 1000;
-const limiteRequisicoes: number= Number(process.env.RATE_LIMIT_MAX) || 200;
+const limiteRequisicoes: number= Number(process.env.RATE_LIMIT_MAX) || 10;
 
 const configLimit = {
     windowMs: intervaloTempo, // Intervalo de tempo em milisegundos

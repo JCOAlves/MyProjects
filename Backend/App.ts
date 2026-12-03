@@ -22,6 +22,9 @@ app.use(express.json())
 app.use(CORS);
 app.use(Session);
 
+// para que req.ip seja o IP real do cliente, e não o do proxy.
+app.set('trust proxy', 1);
+
 app.get('/', (req: Request, res: Response) => {
   res.send(`<h1 style="text-align: center; margin-top: 40px;">Servidor rodando em http://${HOST}:${PORT}</h1>`);
 });

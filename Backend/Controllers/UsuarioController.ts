@@ -90,14 +90,14 @@ const cadastraUsuario = async (req: Request, res: Response): Promise<Response | 
 
         const nicknameExistente: Usuario | null = await Usuario.findOne({ where: { nicknameUsuario: data.nicknameUsuario } });
         if (nicknameExistente) {
-            const RespostaHTTP = new ResponseHTTP(false, 400, "Já existe um usuário no sistema com o nickname fornecido", null);
+            const RespostaHTTP = new ResponseHTTP(false, 400, "Já existe um usuário no sistema com o nickname fornecido");
             RespostaHTTP.mostrarMensagem();
             return res.status(400).json(RespostaHTTP.returnJSON());
         };
 
         const emailExistente: Usuario | null = await Usuario.findOne({ where: { emailUsuario: data.emailUsuario } });
         if (emailExistente) {
-            const RespostaHTTP = new ResponseHTTP(false, 400, "Já existe um usuário no sistema com o endereço de email fornecido", null);
+            const RespostaHTTP = new ResponseHTTP(false, 400, "Já existe um usuário no sistema com o endereço de email fornecido");
             RespostaHTTP.mostrarMensagem();
             return res.status(400).json(RespostaHTTP.returnJSON());
         };
