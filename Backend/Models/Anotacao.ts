@@ -15,6 +15,18 @@ class Anotacao extends Model<InferAttributes<Anotacao>, InferCreationAttributes<
     declare ID_anotacao: CreationOptional<number>;
 
     @Attribute({
+        type: DataTypes.STRING(100), validate: {
+            validacaoNome(tituloAnotacao: string) {
+                if (tituloAnotacao.trim().length > 100)
+                    throw new Error("Título de tarefa ultrapassou limite de 100 caracteres do banco de dados.");
+            }
+        }
+    })
+    @NotNull
+    @Default("Sem Título")
+    declare tituloAnotacao: CreationOptional<string>;
+
+    @Attribute({
         type: DataTypes.TEXT, validate: {
             validacaoTexto(textoAnotacao: string) {
                 if (textoAnotacao.trim().length === 0)
@@ -28,7 +40,7 @@ class Anotacao extends Model<InferAttributes<Anotacao>, InferCreationAttributes<
     @Attribute({ type: DataTypes.DATE })
     @NotNull
     @Default(DataTypes.NOW)
-    declare dataCriacao: CreationOptional<Date>;
+    declare dataCriacao: CreationOptional<string>;
 
     // Chave Estrangeira de ID Projeto
     @Attribute({ type: DataTypes.INTEGER })

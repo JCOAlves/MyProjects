@@ -8,6 +8,6 @@ app.get("/", listaUsuarios);
 app.get("/:ID", listaUsuarioID);
 app.post("/", cadastraUsuario);
 app.put("/:ID", editaUsuario);
-app.delete(":ID", deletaUsuario);
+app.delete("/:ID", deletaUsuario);
 
 export default app;

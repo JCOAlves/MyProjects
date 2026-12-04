@@ -7,7 +7,7 @@ const app = express.Router();
 app.get("/", listaProjetos);
 app.get("/:ID", listaProjetoID);
 app.post("/", cadastraProjeto);
-app.put(":ID", editaProjeto);
-app.delete(":ID", deletaProjeto);
+app.put("/:ID", editaProjeto);
+app.delete("/:ID", deletaProjeto);
 
 export default app;

@@ -28,37 +28,27 @@ class Tarefa extends Model<InferAttributes<Tarefa>, InferCreationAttributes<Tare
 
     @Attribute({ type: DataTypes.TEXT })
     @NotNull
-    declare descricaoTarefa: string;
+    declare descricaoTarefa: CreationOptional<string>;
 
     @Attribute({
         type: DataTypes.DATE, validate: {
-            validacaoData(dataInicio: string) {
-                const formatoCorreto = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(dataInicio);
-                if (!formatoCorreto)
-                    throw new Error("Data e hora de inicio não estão no formato padrão (YYYY-MM-DD HH:mm:ss).");
-
-                else if (!validator.isISO8601(dataInicio, { strict: true, strictSeparator: false }))
+            validacaoData(dataInicio: unknown) {
+                if (!(dataInicio instanceof Date) || Number.isNaN(dataInicio.getTime()))
                     throw new Error("A data de inicio fornecida não corresponde com uma data real no calendario.");
             }
         }
     })
-    @NotNull
-    declare dataInicio: string;
+    declare dataInicio: CreationOptional<string>;
 
     @Attribute({
         type: DataTypes.DATE, validate: {
-            validacaoData(dataFim: string) {
-                const formatoCorreto = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(dataFim);
-                if (!formatoCorreto)
-                    throw new Error("Data e hora de fim não estão no formato padrão (YYYY-MM-DD HH:mm:ss).");
-
-                else if (!validator.isISO8601(dataFim, { strict: true, strictSeparator: false }))
+            validacaoData(dataFim: unknown) {
+                if (!(dataFim instanceof Date) || Number.isNaN(dataFim.getTime()))
                     throw new Error("A data de fim fornecida não corresponde com uma data real no calendario.");
             }
         }
     })
-    @NotNull
-    declare dataFim: string;
+    declare dataFim: CreationOptional<string>;
 
     @Attribute({ type: DataTypes.ENUM("Não Iniciada", "Em Desenvolvimento", "Concluída") })
     @Default("Não Iniciada")
@@ -67,7 +57,7 @@ class Tarefa extends Model<InferAttributes<Tarefa>, InferCreationAttributes<Tare
     @Attribute({ type: DataTypes.DATE })
     @NotNull
     @Default(DataTypes.NOW)
-    declare dataCriacao: CreationOptional<Date>;
+    declare dataCriacao: CreationOptional<string>;
 
     // Chave Estrangeira de ID Projeto
     @Attribute({ type: DataTypes.INTEGER })

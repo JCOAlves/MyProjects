@@ -13,10 +13,13 @@ const mensagensErros = {
     ID: [
         "ID de projeto não fornecido ou ID inválido.",
         "ID de projeto é menor que 1."
+    ],
+    status: [
+        "Tipo de status de tarefa fornecido não existe ou é inválida"
     ]
 };
 
-const { dataInicio, dataFim, ID } = mensagensErros;
+const { dataInicio, dataFim, ID, status } = mensagensErros;
 const dataSemTRegex = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/;
 
 const parametrosValidade = {
@@ -44,6 +47,7 @@ const parametrosValidade = {
             },
             { message: dataFim[1] }
         ).optional(),
+    statusTarefa: z.literal(["Não Iniciada", "Em Desenvolvimento", "Concluída"], status[0]).optional(),
     ID_projeto: z.number(ID[0]).gte(1, ID[1])
 };
 
