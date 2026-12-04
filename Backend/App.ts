@@ -10,6 +10,7 @@ import ProjetoRoutes from "./Routes/ProjetoRoutes.ts";
 import AnotacaoRoutes from "./Routes/AnotacaoRoutes.ts";
 import TarefaRoutes from "./Routes/TarefaRoutes.ts";
 import PermissaoRoutes from "./Routes/PermissaoRoutes.ts";
+import AutenticacaoRoutes from "./Routes/AutenticacaoRoutes.ts";
 
 dotenv.config();
 
@@ -29,6 +30,7 @@ app.get('/', (req: Request, res: Response) => {
   res.send(`<h1 style="text-align: center; margin-top: 40px;">Servidor rodando em http://${HOST}:${PORT}</h1>`);
 });
 
+app.use("/", AutenticacaoRoutes);
 app.use("/usuarios", UsuarioRoutes);
 app.use("/projetos", ProjetoRoutes);
 app.use("/anotacoes", AnotacaoRoutes);
@@ -36,8 +38,8 @@ app.use("/tarefas", TarefaRoutes);
 app.use("/permissoes", PermissaoRoutes);
 
 app.all("/*notfound", (req: Request, res: Response) => {
-  console.log("Rota de API não encontrada ou não existente.");
-  res.status(404).send("Rota de API não encontrada ou não existente.");
+  console.log("Rota de API não encontrada ou não existente");
+  res.status(404).send("Rota de API não encontrada ou não existente");
 });
 
 app.listen(PORT, () => {

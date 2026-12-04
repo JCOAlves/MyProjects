@@ -89,7 +89,7 @@ const confirmLogin = async (req: Request, res: Response): Promise<Response | voi
             return res.status(401).json(RespostaHTTP.returnJSON());
         };
 
-        const RespostaHTTP = new ResponseHTTP(true, 200, "Usuário realizou login no sistema com credenciais validas");
+        const RespostaHTTP = new ResponseHTTP(true, 200, "Usuário realizou login no sistema com credenciais validas de forma bem-sucedida");
         RespostaHTTP.mostrarMensagem();
         return res.status(200).json(RespostaHTTP.returnJSON());
         
