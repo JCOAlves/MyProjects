@@ -475,4 +475,18 @@ export class WorkspaceService {
       [this.projectStorageError, this.profileStorageError].filter(Boolean).join(' '),
     );
   }
+  async signInWithGoogle(idToken: string): Promise<void> {
+  // SOMENTE DEMO: decodifica o payload sem validar assinatura.
+  const payload = JSON.parse(
+    decodeURIComponent(
+      atob(idToken.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))
+        .split('')
+        .map((c) => '%' + c.charCodeAt(0).toString(16).padStart(2, '0').slice(-2))
+        .join(''),
+    ),
+  ) as { email: string; name?: string };
+
+  // reaproveite o que o signIn já faz para criar a sessão demo:
+  await this.signIn(payload.email, 'google-demo-login');
+}
 }

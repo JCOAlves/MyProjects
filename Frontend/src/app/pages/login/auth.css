@@ -285,4 +285,9 @@ form {
   .demo-notice p {
     font-size: 11px;
   }
+  .google-button-host {
+  display: flex;
+  justify-content: center;
+  min-height: 44px;
+}
 }
