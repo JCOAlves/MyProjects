@@ -12,34 +12,16 @@ const listaTarefas = async (req: Request, res: Response): Promise<Response | voi
     try {
         const { nome, texto, projeto } = req.query;
 
-        type Filtros = {
-            nome?: { [Op.like]: string },
-            texto?: { [Op.like]: string },
-            projeto?: number
-        };
+        const where: Record<string, any> = {};
+        if (nome) where.nomeTarefa = { [Op.like]: `${nome}%` };
+        if (texto) where.descricaoTarefa = { [Op.like]: `%${texto}%` };
+        if (projeto && !Number.isNaN(Number(projeto))) where.ID_projeto = Number(projeto);
 
-        const parametrosTarefa: Filtros = {};
-        if (nome) parametrosTarefa.nome = { [Op.like]: `${nome}%` };
-        if (texto) parametrosTarefa.texto = { [Op.like]: `%${texto}%` };
-        if (!Number.isNaN(Number(projeto)) && projeto) parametrosTarefa.projeto = Number(projeto);
-
-        let tarefasLista: Tarefa[] = [];
-        nome || texto || projeto ?
-            tarefasLista = await Tarefa.findAll({
-                where: parametrosTarefa,
-                attributes: ["ID_tarefa", "nomeTarefa", "descricaoTarefa", "dataInicio", "dataFim", "statusTarefa", "dataCriacao"],
-                include: { model: Projeto, attributes: ["ID_projeto", "nomeProjeto"] }
-            })
-            : tarefasLista = await Tarefa.findAll({
-                attributes: ["ID_tarefa", "nomeTarefa", "descricaoTarefa", "dataInicio", "dataFim", "statusTarefa", "dataCriacao"],
-                include: { model: Projeto, attributes: ["ID_projeto", "nomeProjeto"] }
-            });
-
-        if (tarefasLista.length === 0) {
-            const RespostaHTTP = new ResponseHTTP(false, 404, "Tarefas de projetos não encontrados ou não existentes no sistema", tarefasLista);
-            RespostaHTTP.mostrarMensagem();
-            return res.status(404).json(RespostaHTTP.returnJSON());
-        };
+        const tarefasLista: Tarefa[] = await Tarefa.findAll({
+            where,
+            attributes: ["ID_tarefa", "nomeTarefa", "descricaoTarefa", "dataInicio", "dataFim", "statusTarefa", "dataCriacao", "ID_projeto"],
+            include: { model: Projeto, attributes: ["ID_projeto", "nomeProjeto"] }
+        });
 
         const RespostaHTTP = new ResponseHTTP(true, 200, "Tarefas de projeto do sistema listados com sucesso", tarefasLista);
         RespostaHTTP.mostrarMensagem();
@@ -57,7 +39,7 @@ const listaTarefaID = async (req: Request, res: Response): Promise<Response | vo
     try {
         const { ID } = req.params;
 
-        if (Number.isNaN(ID) || !ID) {
+        if (Number.isNaN(Number(ID)) || !ID) {
             const RespostaHTTP = new ResponseHTTP(false, 400, "ID de tarefa do projeto não foi fornecido ou é inválido");
             RespostaHTTP.mostrarMensagem();
             return res.status(400).json(RespostaHTTP.returnJSON());
@@ -160,7 +142,7 @@ const editaTarefa = async (req: Request, res: Response): Promise<Response | void
             if (dadosAlterados === false) dadosAlterados = true;
         };
 
-        if (data.descricaoTarefa !== tarefaID.descricaoTarefa && data.descricaoTarefa) {
+            if (typeof data.descricaoTarefa !== "undefined" && data.descricaoTarefa !== tarefaID.descricaoTarefa) {
             tarefaID.descricaoTarefa = data.descricaoTarefa;
             if (dadosAlterados === false) dadosAlterados = true;
         };
@@ -191,9 +173,9 @@ const editaTarefa = async (req: Request, res: Response): Promise<Response | void
         };
 
         if (!dadosAlterados) {
-            const RespostaHTTP = new ResponseHTTP(false, 400, "Os novos dados de tarefa enviados são identicos aos já existentes ou são inválidos");
+            const RespostaHTTP = new ResponseHTTP(true, 200, "Nenhuma alteração necessária");
             RespostaHTTP.mostrarMensagem();
-            return res.status(400).json(RespostaHTTP.returnJSON());
+            return res.status(200).json(RespostaHTTP.returnJSON());
         };
         
         await tarefaID.save();

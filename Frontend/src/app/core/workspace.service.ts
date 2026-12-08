@@ -1,6 +1,7 @@
-import { Injectable, signal } from '@angular/core';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { Injectable, inject, signal } from '@angular/core';
+import { firstValueFrom } from 'rxjs';
 import environment from '../../environments/environment';
-import { createDemoProjects, DEMO_PROFILE } from './demo-data';
 import type {
   Collaborator,
   MemberInput,
@@ -12,481 +13,323 @@ import type {
   Task,
 } from './models';
 
-const PROJECTS_KEY = 'ppi.workspace.v1';
-const PROFILE_KEY = 'ppi.demo-session.v1';
-const INTEGRATION_MESSAGE =
-  'O acesso à API ainda não está disponível. O backend precisa implementar autenticação e autorização. Ative o modo de demonstração para explorar as páginas.';
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+// ===== AJUSTE AQUI se o App.ts usar outros prefixos =====
+const ROTAS = {
+  auth: '',
+  usuario: '/usuarios',
+  projeto: '/projetos',
+  tarefa: '/tarefas',
+  anotacao: '/anotacoes',
+};
+// ===== Onde está o payload no JSON do RespostaHTTP =====
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Json = Record<string, any>;
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const unwrap = (res: any): any => res?.dados ?? res?.data ?? res?.dado ?? res;
 
-class WorkspaceConflictError extends Error {}
-
-function record(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value);
-}
-
-function text(value: unknown, label: string, maximum: number, optional = false): string {
-  if (typeof value !== 'string') throw new Error(`${label} inválido.`);
-  const result = value.trim();
-  if (!optional && !result) throw new Error(`Preencha ${label.toLocaleLowerCase('pt-BR')}.`);
-  if (result.length > maximum) throw new Error(`${label} deve ter até ${maximum} caracteres.`);
-  return result;
-}
-
-function email(value: unknown): string {
-  const result = text(value, 'Email', 100).toLowerCase();
-  if (!EMAIL.test(result)) throw new Error('Informe um endereço de email válido.');
-  return result;
-}
-
-function id(value: unknown): string {
-  return text(value, 'Identificador', 120);
-}
-
-function date(value: unknown, optional = false): string {
-  if (optional && value === '') return '';
-  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
-    throw new Error('Informe uma data válida.');
+class ApiError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
   }
-  const parsed = new Date(`${value}T12:00:00Z`);
-  if (!Number.isFinite(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== value) {
-    throw new Error('Informe uma data válida.');
-  }
-  return value;
 }
 
-function timestamp(value: unknown): string {
-  if (typeof value !== 'string' || !Number.isFinite(Date.parse(value))) {
-    throw new Error('A data dos dados salvos é inválida.');
-  }
-  return new Date(value).toISOString();
+function iso(value: unknown): string {
+  const t = Date.parse(String(value));
+  return new Date(Number.isFinite(t) ? t : Date.now()).toISOString();
 }
 
-function choice<T extends string>(value: unknown, values: readonly T[], label: string): T {
-  if (typeof value !== 'string' || !values.includes(value as T))
-    throw new Error(`${label} inválido.`);
-  return value as T;
-}
-
-function list<T extends { id: string }>(
-  value: unknown,
-  limit: number,
-  parse: (item: unknown) => T,
-): T[] {
-  if (!Array.isArray(value) || value.length > limit)
-    throw new Error('Os dados salvos ultrapassam o limite da demonstração.');
-  const result = value.map(parse);
-  if (new Set(result.map((item) => item.id)).size !== result.length)
-    throw new Error('Os dados salvos contêm identificadores repetidos.');
-  return result;
-}
-
-function parseProfile(value: unknown): Profile {
-  if (!record(value)) throw new Error('Perfil inválido.');
-  const profile: Profile = {
-    id: id(value['id']),
-    name: text(value['name'], 'Nome completo', 100),
-    email: email(value['email']),
-  };
-  if (profile.name.length < 2) throw new Error('O nome deve ter pelo menos 2 caracteres.');
-  if (value['avatar'] !== undefined && value['avatar'] !== '') {
-    const avatar = value['avatar'];
-    const encoded =
-      typeof avatar === 'string' && avatar.length <= 1_500_000
-        ? /^data:image\/(?:png|jpeg|webp);base64,([A-Za-z0-9+/]+={0,2})$/.exec(avatar)?.[1]
-        : undefined;
-    const decodedBytes = encoded
-      ? (encoded.length * 3) / 4 - (encoded.endsWith('==') ? 2 : encoded.endsWith('=') ? 1 : 0)
-      : 0;
-    if (!encoded || encoded.length % 4 !== 0 || decodedBytes > 1_048_576) {
-      throw new Error('Escolha uma foto PNG, JPEG ou WebP de até 1 MB.');
-    }
-    profile.avatar = avatar as string;
-  }
-  return profile;
-}
-
-function parseTask(value: unknown): Task {
-  if (!record(value) || typeof value['done'] !== 'boolean') throw new Error('Tarefa inválida.');
-  return {
-    id: id(value['id']),
-    title: text(value['title'], 'Nome da tarefa', 100),
-    description: text(value['description'] ?? '', 'Descrição da tarefa', 5000, true),
-    priority: choice(value['priority'], ['high', 'medium', 'low'], 'Prioridade'),
-    done: value['done'],
-    deadline: date(value['deadline'], true),
-  };
-}
-
-function parseNote(value: unknown): Note {
-  if (!record(value)) throw new Error('Anotação inválida.');
-  return {
-    id: id(value['id']),
-    title: text(value['title'], 'Título da anotação', 120),
-    content: text(value['content'], 'Texto da anotação', 10000),
-    updatedAt: timestamp(value['updatedAt']),
-  };
-}
-
-function parseMember(value: unknown): Collaborator {
-  if (!record(value)) throw new Error('Colaborador inválido.');
-  return {
-    id: id(value['id']),
-    name: text(value['name'], 'Nome do colaborador', 100),
-    email: email(value['email']),
-    role: choice(value['role'], ['viewer', 'editor'], 'Permissão'),
-  };
-}
-
-function parseProject(value: unknown): Project {
-  if (!record(value)) throw new Error('Projeto inválido.');
-  const project: Project = {
-    id: id(value['id']),
-    title: text(value['title'], 'Nome do projeto', 120),
-    description: text(value['description'], 'Descrição do projeto', 5000, true),
-    icon: choice(value['icon'], ['laptop', 'bulb', 'chart', 'folder', 'book', 'rocket'], 'Ícone'),
-    color: choice(value['color'], ['blue', 'amber', 'violet', 'teal'], 'Cor'),
-    createdAt: timestamp(value['createdAt']),
-    updatedAt: timestamp(value['updatedAt']),
-    tasks: list(value['tasks'], 1000, parseTask),
-    notes: list(value['notes'], 250, parseNote),
-    members: list(value['members'], 100, parseMember),
-  };
-  if (new Set(project.members.map((member) => member.email)).size !== project.members.length) {
-    throw new Error('Há emails de colaboradores repetidos no projeto.');
-  }
-  return project;
+function makeNickname(address: string): string {
+  const letters = address
+    .split('@')[0]
+    .toLowerCase()
+    .replace(/[^a-z]/g, '')
+    .padEnd(6, 'x')
+    .slice(0, 6);
+  return letters + String(Math.floor(1000 + Math.random() * 9000));
 }
 
 @Injectable({ providedIn: 'root' })
 export class WorkspaceService {
+  private readonly http = inject(HttpClient);
   private readonly currentUser = signal<Profile | null>(null);
   private readonly currentProjects = signal<Project[]>([]);
   readonly user = this.currentUser.asReadonly();
   readonly projects = this.currentProjects.asReadonly();
   readonly storageError = signal('');
   readonly demoMode = environment.demoMode;
-  private unreadableProjects: string | null = null;
-  private lastSavedProjects: string | null = null;
-  private projectStorageError = '';
-  private profileStorageError = '';
+  /** Resolve quando a sessão do servidor terminou de ser verificada (use em guards). */
+  readonly ready: Promise<void>;
 
   constructor() {
-    if (!this.demoMode) return;
-    this.currentProjects.set(this.restoreProjects());
-    this.restoreProfile();
+    this.ready = this.restoreSession();
   }
 
-  /** This is a local UI demonstration, never a credential verification service. */
+  // ---------- Autenticação ----------
+
   async signIn(address: string, password: string): Promise<void> {
-    this.assertDemo();
-    const normalizedEmail = email(address);
-    this.validatePassword(password);
-    const previous = this.currentUser();
-    this.saveProfile({
-      id: 'demo-user',
-      name:
-        previous?.email === normalizedEmail
-          ? previous.name
-          : normalizedEmail === DEMO_PROFILE.email
-            ? DEMO_PROFILE.name
-            : 'Visitante',
-      email: normalizedEmail,
-      ...(previous?.email === normalizedEmail && previous.avatar
-        ? { avatar: previous.avatar }
-        : {}),
+    const login = await this.request('POST', `${ROTAS.auth}/login`, {
+      emailUsuario: address.trim().toLowerCase(),
+      senhaUsuario: password,
     });
+    let profile = this.toProfile(login);
+    if (!profile) profile = this.toProfile(await this.request('GET', `${ROTAS.auth}/confirmLogin`));
+    if (!profile) throw new Error('Resposta de login inesperada do servidor.');
+    this.currentUser.set(profile);
+    await this.loadProjects();
   }
 
   async signUp(name: string, address: string, password: string): Promise<void> {
-    this.assertDemo();
-    this.validatePassword(password);
-    this.saveProfile(parseProfile({ id: 'demo-user', name, email: address }));
+    const emailUsuario = address.trim().toLowerCase();
+    await this.request('POST', ROTAS.usuario, {
+      nomeUsuario: name.trim(),
+      nicknameUsuario: makeNickname(emailUsuario),
+      emailUsuario,
+      senhaUsuario: password,
+    });
+    await this.signIn(emailUsuario, password);
+  }
+
+  async signInWithGoogle(_idToken: string): Promise<void> {
+    throw new Error('Login com Google ainda não está disponível no servidor.');
   }
 
   async startDemo(): Promise<void> {
-    this.assertDemo();
-    this.saveProfile({ ...DEMO_PROFILE });
+    throw new Error('O modo de demonstração foi desativado.');
   }
 
   signOut(): void {
-    try {
-      sessionStorage.removeItem(PROFILE_KEY);
-    } catch {
-      this.setStorageError(
-        'profile',
-        'Não foi possível encerrar a sessão local. Verifique se o armazenamento do navegador está permitido.',
-      );
-      throw new Error(this.storageError());
-    }
+    void this.request('GET', `${ROTAS.auth}/logout`).catch(() => undefined);
     this.currentUser.set(null);
-    this.setStorageError('profile', '');
+    this.currentProjects.set([]);
   }
 
+  /** Local apenas: o PUT /usuario exige todos os campos (inclusive senha). */
   updateProfile(input: Pick<Profile, 'name' | 'email' | 'avatar'>): void {
-    this.assertEditable();
-    this.saveProfile(parseProfile({ ...this.currentUser()!, ...input }));
+    const user = this.currentUser();
+    if (!user) throw new Error('Entre para alterar o perfil.');
+    this.currentUser.set({ ...user, ...input });
   }
 
-  createProject(input: ProjectInput): Project {
-    this.assertEditable();
-    const now = new Date().toISOString();
-    const project = parseProject({
-      ...input,
-      id: this.newId(),
-      createdAt: now,
-      updatedAt: now,
-      tasks: [],
-      notes: [],
-      members: [],
+  // ---------- Projetos ----------
+
+  async createProject(input: ProjectInput): Promise<Project> {
+    const res = await this.request('POST', ROTAS.projeto, {
+      nomeProjeto: input.title.trim(),
+      descricaoProjeto: input.description ?? '',
+      ID_usuario: this.requireUserId(),
     });
-    this.commitProjects([project, ...this.currentProjects()]);
+    await this.loadProjects();
+    const newId = res?.['ID_projeto'] ?? Math.max(...this.currentProjects().map((p) => Number(p.id)));
+    const project = this.currentProjects().find((p) => p.id === String(newId));
+    if (!project) throw new Error('O projeto foi criado, mas não pôde ser carregado.');
     return project;
   }
 
-  updateProject(projectId: string, input: Partial<ProjectInput>): void {
-    this.changeProject(projectId, (project) => ({
-      ...project,
-      title: input.title ?? project.title,
-      description: input.description ?? project.description,
-      icon: input.icon ?? project.icon,
-      color: input.color ?? project.color,
-    }));
+  async updateProject(projectId: string, input: Partial<ProjectInput>): Promise<void> {
+    const project = this.requireProject(projectId);
+    await this.request('PUT', `${ROTAS.projeto}/${projectId}`, {
+      nomeProjeto: (input.title ?? project.title).trim(),
+      descricaoProjeto: input.description ?? project.description,
+      ID_usuario: this.requireUserId(),
+    });
+    await this.loadProjects();
   }
 
-  deleteProject(projectId: string): void {
-    this.assertEditable();
+  async deleteProject(projectId: string): Promise<void> {
     this.requireProject(projectId);
-    this.commitProjects(this.currentProjects().filter((project) => project.id !== projectId));
+    await this.request('DELETE', `${ROTAS.projeto}/${projectId}`);
+    this.currentProjects.update((list) => list.filter((p) => p.id !== projectId));
   }
 
-  addTask(projectId: string, input: Omit<Task, 'id'>): void {
-    const task = parseTask({ ...input, id: this.newId() });
-    this.changeProject(projectId, (project) => ({ ...project, tasks: [...project.tasks, task] }));
+  // ---------- Tarefas ----------
+
+  async addTask(projectId: string, input: Omit<Task, 'id'>): Promise<void> {
+    this.requireProject(projectId);
+    await this.request('POST', ROTAS.tarefa, this.taskBody(input, projectId));
+    await this.refreshProject(projectId);
   }
 
-  updateTask(projectId: string, taskId: string, input: Partial<Task>): void {
-    this.changeProject(projectId, (project) => {
-      if (!project.tasks.some((task) => task.id === taskId))
-        throw new Error('A tarefa não foi encontrada.');
-      return {
-        ...project,
-        tasks: project.tasks.map((task) =>
-          task.id === taskId ? parseTask({ ...task, ...input, id: task.id }) : task,
-        ),
-      };
-    });
+  async updateTask(projectId: string, taskId: string, input: Partial<Task>): Promise<void> {
+    const task = this.requireProject(projectId).tasks.find((t) => t.id === taskId);
+    if (!task) throw new Error('A tarefa não foi encontrada.');
+    await this.request('PUT', `${ROTAS.tarefa}/${taskId}`, this.taskBody({ ...task, ...input }, projectId));
+    await this.refreshProject(projectId);
   }
 
-  deleteTask(projectId: string, taskId: string): void {
-    this.changeProject(projectId, (project) => {
-      if (!project.tasks.some((task) => task.id === taskId))
-        throw new Error('A tarefa não foi encontrada.');
-      return { ...project, tasks: project.tasks.filter((task) => task.id !== taskId) };
-    });
+  async deleteTask(projectId: string, taskId: string): Promise<void> {
+    this.requireProject(projectId);
+    await this.request('DELETE', `${ROTAS.tarefa}/${taskId}`);
+    await this.refreshProject(projectId);
   }
 
-  addNote(projectId: string, input: NoteInput): void {
-    const note = parseNote({ ...input, id: this.newId(), updatedAt: new Date().toISOString() });
-    this.changeProject(projectId, (project) => ({ ...project, notes: [...project.notes, note] }));
+  // ---------- Anotações ----------
+
+  async addNote(projectId: string, input: NoteInput): Promise<void> {
+    this.requireProject(projectId);
+    await this.request('POST', ROTAS.anotacao, this.noteBody(input, projectId));
+    await this.refreshProject(projectId);
   }
 
-  updateNote(projectId: string, noteId: string, input: NoteInput): void {
-    this.changeProject(projectId, (project) => {
-      if (!project.notes.some((note) => note.id === noteId))
-        throw new Error('A anotação não foi encontrada.');
-      return {
-        ...project,
-        notes: project.notes.map((note) =>
-          note.id === noteId
-            ? parseNote({ ...note, ...input, id: note.id, updatedAt: new Date().toISOString() })
-            : note,
-        ),
-      };
-    });
+  async updateNote(projectId: string, noteId: string, input: NoteInput): Promise<void> {
+    this.requireProject(projectId);
+    await this.request('PUT', `${ROTAS.anotacao}/${noteId}`, this.noteBody(input, projectId));
+    await this.refreshProject(projectId);
   }
 
-  deleteNote(projectId: string, noteId: string): void {
-    this.changeProject(projectId, (project) => {
-      if (!project.notes.some((note) => note.id === noteId))
-        throw new Error('A anotação não foi encontrada.');
-      return { ...project, notes: project.notes.filter((note) => note.id !== noteId) };
-    });
+  async deleteNote(projectId: string, noteId: string): Promise<void> {
+    this.requireProject(projectId);
+    await this.request('DELETE', `${ROTAS.anotacao}/${noteId}`);
+    await this.refreshProject(projectId);
   }
 
-  addMember(projectId: string, input: MemberInput): void {
-    const member = parseMember({ ...input, id: this.newId() });
-    this.changeProject(projectId, (project) => {
-      if (member.email === this.currentUser()?.email)
-        throw new Error(
-          'Seu perfil já tem acesso à demonstração. Informe o email de outro colaborador.',
-        );
-      if (project.members.some((existing) => existing.email === member.email))
-        throw new Error('Este email já está na lista de colaboradores.');
-      return { ...project, members: [...project.members, member] };
-    });
+  // ---------- Colaboradores (ainda não integrados: falta ver o PermissaoController) ----------
+
+  async addMember(_projectId: string, _input: MemberInput): Promise<void> {
+    throw new Error('Colaboradores ainda não estão integrados com o servidor.');
   }
 
-  updateMember(projectId: string, memberId: string, role: Collaborator['role']): void {
-    this.changeProject(projectId, (project) => {
-      if (!project.members.some((member) => member.id === memberId))
-        throw new Error('O colaborador não foi encontrado.');
-      return {
-        ...project,
-        members: project.members.map((member) =>
-          member.id === memberId ? parseMember({ ...member, role }) : member,
-        ),
-      };
-    });
+  async updateMember(_projectId: string, _memberId: string, _role: Collaborator['role']): Promise<void> {
+    throw new Error('Colaboradores ainda não estão integrados com o servidor.');
   }
 
-  deleteMember(projectId: string, memberId: string): void {
-    this.changeProject(projectId, (project) => {
-      if (!project.members.some((member) => member.id === memberId))
-        throw new Error('O colaborador não foi encontrado.');
-      return { ...project, members: project.members.filter((member) => member.id !== memberId) };
-    });
+  async deleteMember(_projectId: string, _memberId: string): Promise<void> {
+    throw new Error('Colaboradores ainda não estão integrados com o servidor.');
   }
 
-  private assertDemo(): void {
-    if (!this.demoMode) throw new Error(INTEGRATION_MESSAGE);
+  // ---------- Internos ----------
+
+  private async restoreSession(): Promise<void> {
+    try {
+      const profile = this.toProfile(await this.request('GET', `${ROTAS.auth}/confirmLogin`));
+      if (!profile) return;
+      this.currentUser.set(profile);
+      await this.loadProjects();
+    } catch {
+      this.currentUser.set(null);
+    }
   }
 
-  private assertEditable(): void {
-    this.assertDemo();
-    if (!this.currentUser()) throw new Error('Entre na demonstração para alterar os projetos.');
-  }
-
-  private validatePassword(password: string): void {
-    if (typeof password !== 'string' || password.length < 8)
-      throw new Error(
-        'A senha deve ter pelo menos 8 caracteres. Na demonstração, use uma senha fictícia.',
+  private async request(method: string, path: string, body?: unknown): Promise<Json> {
+    try {
+      const res = await firstValueFrom(
+        this.http.request<unknown>(method, `${environment.apiUrl}${path}`, { body }),
       );
-    if (password.length > 128) throw new Error('A senha deve ter até 128 caracteres.');
+      return unwrap(res);
+    } catch (error) {
+      if (error instanceof HttpErrorResponse) {
+        if (error.status === 0) throw new ApiError('Não foi possível conectar ao servidor.', 0);
+        const b = error.error;
+        const message = b?.mensagem ?? b?.message ?? b?.msg ?? `Erro ${error.status} do servidor.`;
+        throw new ApiError(String(message), error.status);
+      }
+      throw error;
+    }
+  }
+
+  private async requestList(path: string): Promise<Json[]> {
+    try {
+      const data = await this.request('GET', path);
+      return Array.isArray(data) ? data : [];
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 404) return [];
+      throw error;
+    }
+  }
+
+  private toProfile(data: Json | null | undefined): Profile | null {
+    const u = data?.['usuario'] ?? data?.['user'] ?? data;
+    const rawId = u?.['ID_usuario'] ?? u?.['id'] ?? u?.['ID'] ?? u?.['userId'];
+    if (!u || rawId == null) return null;
+    return {
+      id: String(rawId),
+      name: String(u['nomeUsuario'] ?? u['nome'] ?? u['name'] ?? 'Usuário'),
+      email: String(u['emailUsuario'] ?? u['email'] ?? ''),
+    };
+  }
+
+  private requireUserId(): number {
+    const user = this.currentUser();
+    if (!user) throw new Error('Entre para alterar os projetos.');
+    return Number(user.id);
   }
 
   private requireProject(projectId: string): Project {
-    const project = this.currentProjects().find((item) => item.id === projectId);
+    const project = this.currentProjects().find((p) => p.id === projectId);
     if (!project) throw new Error('O projeto não foi encontrado.');
     return project;
   }
 
-  private changeProject(projectId: string, change: (project: Project) => Project): void {
-    this.assertEditable();
-    const original = this.requireProject(projectId);
-    const updated = parseProject({
-      ...change(original),
-      id: original.id,
-      createdAt: original.createdAt,
-      updatedAt: new Date().toISOString(),
-    });
-    this.commitProjects(
-      this.currentProjects().map((project) => (project.id === projectId ? updated : project)),
+  private async loadProjects(): Promise<void> {
+    const rows = await this.requestList(`${ROTAS.projeto}?ID_usuario=${this.requireUserId()}`);
+    const projects = await Promise.all(rows.map((row) => this.buildProject(row)));
+    this.currentProjects.set(projects);
+  }
+
+  private async refreshProject(projectId: string): Promise<void> {
+    const [tasks, notes] = await this.fetchChildren(projectId);
+    this.currentProjects.update((list) =>
+      list.map((p) => (p.id === projectId ? { ...p, tasks, notes, updatedAt: new Date().toISOString() } : p)),
     );
   }
 
-  private newId(): string {
-    return (
-      globalThis.crypto?.randomUUID?.() ??
-      `demo-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`
-    );
+  private async fetchChildren(projectId: string): Promise<[Task[], Note[]]> {
+    const [tarefas, anotacoes] = await Promise.all([
+      this.requestList(`${ROTAS.tarefa}?projeto=${projectId}`),
+      this.requestList(`${ROTAS.anotacao}?projeto=${projectId}`),
+    ]);
+    const tasks: Task[] = tarefas.map((t) => ({
+      id: String(t['ID_tarefa']),
+      title: String(t['nomeTarefa'] ?? ''),
+      description: String(t['descricaoTarefa'] ?? ''),
+      priority: 'medium',
+      done: t['statusTarefa'] === 'Concluída',
+      deadline: t['dataFim'] ? String(t['dataFim']).slice(0, 10) : '',
+    }));
+    const notes: Note[] = anotacoes.map((n) => ({
+      id: String(n['ID_anotacao']),
+      title: String(n['tituloAnotacao'] ?? ''),
+      content: String(n['textoAnotacao'] ?? ''),
+      updatedAt: iso(n['updatedAt'] ?? n['dataCriacao']),
+    }));
+    return [tasks, notes];
   }
 
-  private restoreProjects(): Project[] {
-    let raw: string | null = null;
-    try {
-      raw = localStorage.getItem(PROJECTS_KEY);
-      this.lastSavedProjects = raw;
-      if (!raw) return createDemoProjects();
-      const saved: unknown = JSON.parse(raw);
-      if (!record(saved) || saved['version'] !== 1) throw new Error('Versão desconhecida.');
-      return list(saved['projects'], 250, parseProject);
-    } catch {
-      this.unreadableProjects = raw;
-      this.setStorageError(
-        'project',
-        raw
-          ? 'Os projetos salvos não puderam ser lidos. Exibimos exemplos; uma cópia dos dados anteriores será preservada ao salvar uma nova alteração.'
-          : 'O navegador não permitiu ler os projetos salvos. As alterações só serão confirmadas quando puderem ser salvas.',
-      );
-      return createDemoProjects();
-    }
+  private async buildProject(row: Json): Promise<Project> {
+    const id = String(row['ID_projeto']);
+    const [tasks, notes] = await this.fetchChildren(id);
+    return {
+      id,
+      title: String(row['nomeProjeto'] ?? ''),
+      description: String(row['descricaoProjeto'] ?? ''),
+      icon: 'folder', // não existe no banco ainda
+      color: 'blue', // não existe no banco ainda
+      createdAt: iso(row['createdAt'] ?? row['dataCriacao']),
+      updatedAt: iso(row['updatedAt'] ?? row['dataAtualizacao'] ?? row['createdAt'] ?? row['dataCriacao']),
+      tasks,
+      notes,
+      members: [],
+    };
   }
 
-  private restoreProfile(): void {
-    try {
-      const raw = sessionStorage.getItem(PROFILE_KEY);
-      if (!raw) return;
-      this.currentUser.set(parseProfile(JSON.parse(raw)));
-    } catch {
-      this.setStorageError(
-        'profile',
-        'A sessão local não pôde ser recuperada. Entre novamente na demonstração.',
-      );
-    }
+  private taskBody(task: Omit<Task, 'id'>, projectId: string): Json {
+    const body: Json = {
+      nomeTarefa: task.title.trim(),
+      descricaoTarefa: task.description ?? '',
+      statusTarefa: task.done ? 'Concluída' : 'Não Iniciada',
+      ID_projeto: Number(projectId),
+    };
+    if (task.deadline) body['dataFim'] = `${task.deadline} 23:59:59`;
+    return body;
   }
 
-  private saveProfile(profile: Profile): void {
-    const normalized = parseProfile(profile);
-    try {
-      sessionStorage.setItem(PROFILE_KEY, JSON.stringify(normalized));
-    } catch {
-      this.setStorageError(
-        'profile',
-        'Não foi possível salvar o perfil nesta sessão. Verifique o espaço disponível e permita o armazenamento no navegador.',
-      );
-      throw new Error(this.storageError());
-    }
-    this.currentUser.set(normalized);
-    this.setStorageError('profile', '');
+  private noteBody(note: NoteInput, projectId: string): Json {
+    return {
+      tituloAnotacao: note.title.trim(),
+      textoAnotacao: note.content,
+      ID_projeto: Number(projectId),
+    };
   }
-
-  private commitProjects(projects: Project[]): void {
-    const validated = list(projects, 250, parseProject);
-    const serialized = JSON.stringify({ version: 1, projects: validated });
-    try {
-      if (localStorage.getItem(PROJECTS_KEY) !== this.lastSavedProjects) {
-        const message =
-          'Os projetos foram alterados em outra aba. Recarregue esta página antes de salvar para evitar perder alterações.';
-        this.setStorageError('project', message);
-        throw new WorkspaceConflictError(message);
-      }
-      if (this.unreadableProjects !== null) {
-        localStorage.setItem(`${PROJECTS_KEY}.recovery`, this.unreadableProjects);
-      }
-      localStorage.setItem(PROJECTS_KEY, serialized);
-    } catch (error) {
-      if (error instanceof WorkspaceConflictError) throw error;
-      this.setStorageError(
-        'project',
-        'Não foi possível salvar as alterações. Seus dados anteriores foram mantidos. Verifique o espaço disponível e o armazenamento do navegador.',
-      );
-      throw new Error(this.storageError());
-    }
-    this.unreadableProjects = null;
-    this.lastSavedProjects = serialized;
-    this.currentProjects.set(validated);
-    this.setStorageError('project', '');
-  }
-
-  private setStorageError(source: 'project' | 'profile', message: string): void {
-    if (source === 'project') this.projectStorageError = message;
-    else this.profileStorageError = message;
-    this.storageError.set(
-      [this.projectStorageError, this.profileStorageError].filter(Boolean).join(' '),
-    );
-  }
-  async signInWithGoogle(idToken: string): Promise<void> {
-  // SOMENTE DEMO: decodifica o payload sem validar assinatura.
-  const payload = JSON.parse(
-    decodeURIComponent(
-      atob(idToken.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))
-        .split('')
-        .map((c) => '%' + c.charCodeAt(0).toString(16).padStart(2, '0').slice(-2))
-        .join(''),
-    ),
-  ) as { email: string; name?: string };
-
-  // reaproveite o que o signIn já faz para criar a sessão demo:
-  await this.signIn(payload.email, 'google-demo-login');
-}
 }

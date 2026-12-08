@@ -13,35 +13,27 @@ const listaProjetos = async (req: Request, res: Response): Promise<Response | vo
     try {
         const { nome, descricao, dataEntrega, status, ID_usuario } = req.query;
 
-        type Filtros = {
-            nome?: { [Op.like]: string },
-            descricao?: { [Op.like]: string },
-            dataEntrega?: { [Op.between]: Date[] },
-            status?: string,
-            ID_usuario?: number
-        };
-
-        const parametrosProjeto: Filtros = {};
-        if (nome) parametrosProjeto.nome = { [Op.like]: `${nome}%` };
-        if (descricao) parametrosProjeto.descricao = { [Op.like]: `%${descricao}%` };
-        if (dataEntrega) parametrosProjeto.dataEntrega = {
+        const where: Record<string, any> = {};
+        if (nome) where.nomeProjeto = { [Op.like]: `${nome}%` };
+        if (descricao) where.descricaoProjeto = { [Op.like]: `%${descricao}%` };
+        if (dataEntrega) where.dataEntrega = {
             [Op.between]: [new Date(`${dataEntrega} 00:00:00`), new Date(`${dataEntrega} 23:59:59`)]
         };
-        if (status) parametrosProjeto.status = status as string;
-        if (!Number.isNaN(Number(ID_usuario)) && ID_usuario) parametrosProjeto.ID_usuario = Number(ID_usuario);
+        if (status) where.statusProjeto = status as string;
+        if (ID_usuario && !Number.isNaN(Number(ID_usuario))) {
+            const vinculos = await Usuario_projeto.findAll({
+                where: { ID_usuario: Number(ID_usuario) },
+                attributes: ["ID_projeto"]
+            });
+            where.ID_projeto = { [Op.in]: vinculos.map((v) => v.ID_projeto) };
+        }
 
-        let projetosLista: Projeto[] = [];
-        nome || descricao || dataEntrega || status ?
-            projetosLista = await Projeto.findAll({ where: parametrosProjeto, include: { model: Usuario, attributes: ["ID_usuario", "nomeUsuario", "nicknameUsuario"], through: { attributes: [] } } }) :
-            projetosLista = await Projeto.findAll({ include: { model: Usuario, attributes: ["ID_usuario", "nomeUsuario", "nicknameUsuario"], through: { attributes: [] } } });
+        const projetosLista: Projeto[] = await Projeto.findAll({
+            where,
+            include: { model: Usuario, attributes: ["ID_usuario", "nomeUsuario", "nicknameUsuario"], through: { attributes: [] } }
+        });
 
-        if (projetosLista.length === 0) {
-            const RespostaHTTP = new ResponseHTTP(false, 404, "Projetos não encontrados ou não existentes no sistema", projetosLista);
-            RespostaHTTP.mostrarMensagem();
-            return res.status(404).json(RespostaHTTP.returnJSON());
-        };
-
-        const RespostaHTTP = new ResponseHTTP(true, 200, "Usuários do sistema listados com sucesso", projetosLista);
+        const RespostaHTTP = new ResponseHTTP(true, 200, "Projetos do sistema listados com sucesso", projetosLista);
         RespostaHTTP.mostrarMensagem();
         return res.status(200).json(RespostaHTTP.returnJSON());
 
@@ -51,6 +43,7 @@ const listaProjetos = async (req: Request, res: Response): Promise<Response | vo
         return res.status(500).json(RespostaHTTP.returnJSON());
     };
 };
+
 
 // GET de projeto por ID
 const listaProjetoID = async (req: Request, res: Response): Promise<Response | void> => {
@@ -188,9 +181,9 @@ const editaProjeto = async (req: Request, res: Response): Promise<Response | voi
         };
 
         if (!dadosAlterados) {
-            const RespostaHTTP = new ResponseHTTP(false, 400, "Os novos dados de projeto enviados são identicos aos já existentes ou são inválidos");
+            const RespostaHTTP = new ResponseHTTP(true, 200, "Nenhuma alteração necessária");
             RespostaHTTP.mostrarMensagem();
-            return res.status(400).json(RespostaHTTP.returnJSON());
+            return res.status(200).json(RespostaHTTP.returnJSON());
         };
         
         await projetoID.save();

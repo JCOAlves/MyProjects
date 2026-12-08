@@ -50,15 +50,17 @@ const Login = async (req: Request, res: Response): Promise<Response | void> => {
         const Token = jwt.sign(dadosToken, ChaveJWT, { expiresIn: '2h' }); // 2 horas de duração sem atividade 
         req.session.JWT = Token;
 
-        const RespostaHTTP = new ResponseHTTP(true, 200, "Login de usuário no sistema realizado com sucesso");
+                const dadosUsuario = {
+            ID_usuario: usuarioExistente.ID_usuario,
+            nomeUsuario: usuarioExistente.nomeUsuario,
+            emailUsuario: usuarioExistente.emailUsuario
+        };
+        const RespostaHTTP = new ResponseHTTP(true, 200, "Login de usuário no sistema realizado com sucesso", dadosUsuario);
         RespostaHTTP.mostrarMensagem();
         return res.status(200).json(RespostaHTTP.returnJSON());
-    
-        
+
     } catch (error) {
         const RespostaHTTP = new ResponseHTTP(false, 500, "Erro na realização de login de usuário no sistema", null, error);
-        RespostaHTTP.mostrarMensagem();
-        return res.status(500).json(RespostaHTTP.returnJSON());
     };
 };
 
@@ -89,7 +91,12 @@ const confirmLogin = async (req: Request, res: Response): Promise<Response | voi
             return res.status(401).json(RespostaHTTP.returnJSON());
         };
 
-        const RespostaHTTP = new ResponseHTTP(true, 200, "Usuário realizou login no sistema com credenciais validas de forma bem-sucedida");
+        const dadosUsuario = {
+            ID_usuario: usuarioExistente.ID_usuario,
+            nomeUsuario: usuarioExistente.nomeUsuario,
+            emailUsuario: usuarioExistente.emailUsuario
+        };
+        const RespostaHTTP = new ResponseHTTP(true, 200, "Usuário realizou login no sistema com credenciais validas de forma bem-sucedida", dadosUsuario);
         RespostaHTTP.mostrarMensagem();
         return res.status(200).json(RespostaHTTP.returnJSON());
         

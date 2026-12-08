@@ -239,7 +239,7 @@ export class DashboardPage {
     }
   }
 
-  create(): void {
+  async create(): Promise<void> {
     if (this.saving() || this.discardPrompt()) return;
     this.attempted = true;
     this.formError.set('');
@@ -253,7 +253,7 @@ export class DashboardPage {
     }
     this.saving.set(true);
     try {
-      const project = this.workspace.createProject(this.draft);
+      const project = await this.workspace.createProject(this.draft);
       this.creating.set(false);
       this.discardPrompt.set(false);
       this.resetFilters();

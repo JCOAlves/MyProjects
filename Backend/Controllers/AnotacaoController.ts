@@ -12,34 +12,16 @@ const listaAnotacoes = async (req: Request, res: Response): Promise<Response | v
     try {
         const { titulo, texto, projeto } = req.query;
 
-        type Filtros = {
-            titulo?: { [Op.like]: string },
-            texto?: { [Op.like]: string },
-            projeto?: number
-        };
+        const where: Record<string, any> = {};
+        if (titulo) where.tituloAnotacao = { [Op.like]: `${titulo}%` };
+        if (texto) where.textoAnotacao = { [Op.like]: `%${texto}%` };
+        if (projeto && !Number.isNaN(Number(projeto))) where.ID_projeto = Number(projeto);
 
-        const parametrosAnotacao: Filtros = {};
-        if (titulo) parametrosAnotacao.titulo = { [Op.like]: `${texto}%` };
-        if (texto) parametrosAnotacao.texto = { [Op.like]: `%${texto}%` };
-        if (!Number.isNaN(Number(projeto)) && projeto) parametrosAnotacao.projeto = Number(projeto);
-
-        let anotacoesLista: Anotacao[] = [];
-        texto || projeto ?
-            anotacoesLista = await Anotacao.findAll({
-                where: parametrosAnotacao,
-                attributes: ["ID_anotacao", "tituloAnotacao", "textoAnotacao", "dataCriacao"],
-                include: { model: Projeto, attributes: ["ID_projeto", "nomeProjeto"] }
-            })
-            : anotacoesLista = await Anotacao.findAll({
-                attributes: ["ID_anotacao", "tituloAnotacao", "textoAnotacao", "dataCriacao"],
-                include: { model: Projeto, attributes: ["ID_projeto", "nomeProjeto"] }
-            });
-
-        if (anotacoesLista.length === 0) {
-            const RespostaHTTP = new ResponseHTTP(false, 404, "Anotações de projetos não encontrados ou não existentes no sistema", anotacoesLista);
-            RespostaHTTP.mostrarMensagem();
-            return res.status(404).json(RespostaHTTP.returnJSON());
-        };
+        const anotacoesLista: Anotacao[] = await Anotacao.findAll({
+            where,
+            attributes: ["ID_anotacao", "tituloAnotacao", "textoAnotacao", "dataCriacao", "ID_projeto"],
+            include: { model: Projeto, attributes: ["ID_projeto", "nomeProjeto"] }
+        });
 
         const RespostaHTTP = new ResponseHTTP(true, 200, "Anotações de projetos do sistema listados com sucesso", anotacoesLista);
         RespostaHTTP.mostrarMensagem();
